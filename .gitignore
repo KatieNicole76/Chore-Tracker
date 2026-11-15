@@ -1,0 +1,24 @@
+# Environment / secrets
+.env
+.env.development
+.env.production
+frontend/.env.development
+frontend/.env.production
+
+# Python / Django
+venv/
+__pycache__/
+*.pyc
+db.sqlite3
+staticfiles/
+
+# Node / frontend
+frontend/node_modules/
+frontend/dist/
+
+# Editor
+.vscode/
+
+# Family data for import_household (keep private)
+household.yaml
+*.household.yaml

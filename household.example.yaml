@@ -1,0 +1,106 @@
+# Our Home: household data to import
+#
+# 1. Copy this file to household.yaml (that name is kept out of git, so your family's details stay private).
+# 2. Fill in your home. Anything you leave out can still be added later in the app.
+# 3. Preview:  venv/Scripts/python manage.py import_household household.yaml --dry-run
+#    Import:   venv/Scripts/python manage.py import_household household.yaml
+#
+# Re-running after edits updates rooms/tasks with the same names instead of duplicating them.
+# Nothing is deleted. Remove things in the app.
+#
+# Formats you can use
+#   minutes:    10 | "10 min" | "1 h" | "1 h 30 min"
+#   every:      daily | weekly | monthly | "3 days" | "2 weeks" | "6 months" | "as needed"
+#   last_done:  today | yesterday | "3 days ago" | "2 weeks ago" | 2026-11-10
+#   due:        2026-12-01           (to-dos only; leave it out for no due date)
+#   priority:   low | medium | high  (to-dos only; default medium)
+#   owner:      a member's name      (maintenance and to-dos only; leave out for "Anyone")
+#   color:      sky | lilac | peach | mint | butter | pink
+#   icon:       the name of an SVG in frontend/src/rooms (bathtub, bed, couch, desk, door, dumbell,
+#               garage, kids, laundry, oven, plant, toilet)
+#
+# Upkeep tasks without last_done start fresh: each one comes due one cycle after the import.
+
+household:
+  name: Our Home
+
+members:
+  # The admin needs a username. Leave the password out and the import prints a temporary one.
+  - name: Alex
+    role: admin
+    username: alex
+    color: sky
+  - name: Jordan
+    role: adult
+    username: jordan
+    color: peach
+  # No username = no login (e.g. young kids). They can still be picked on the Family screen.
+  - name: Maya
+    role: kid
+    age: 12
+    color: lilac
+  - name: Leo
+    role: kid
+    age: 8
+    color: butter
+
+floors:              # in the order you'd clean them
+  - Upstairs
+  - Downstairs
+
+rooms:
+  - name: Bathroom
+    floor: Upstairs
+    icon: toilet
+    color: sky
+    upkeep:
+      - { name: Clean toilet, minutes: 10, every: 3 days, last_done: 2 days ago }
+      - { name: Wipe sink & mirror, minutes: 5, every: 2 days }
+      - { name: Refill toiletries, minutes: 5, every: as needed }
+      - { name: Scrub shower, minutes: 15, every: weekly, last_done: 5 days ago }
+    maintenance:
+      - { name: Descale shower head, minutes: 20, every: 3 months, last_done: 2 months ago }
+
+  - name: Kids' room
+    floor: Upstairs
+    icon: kids
+    color: lilac
+    upkeep:
+      - { name: Make bed & tidy floor, minutes: 10, every: daily }
+      - { name: Vacuum floor, minutes: 10, every: weekly }
+    maintenance:
+      - { name: Declutter toy bins, minutes: 30, every: 3 months, owner: Leo }
+
+  - name: Kitchen
+    floor: Downstairs
+    icon: oven
+    color: peach
+    upkeep:
+      - { name: Wipe counters, minutes: 5, every: daily, last_done: yesterday }
+      - { name: Run & empty dishwasher, minutes: 10, every: daily }
+      - { name: Mop floor, minutes: 20, every: weekly }
+      - { name: Take out trash, minutes: 5, every: 3 days }
+    maintenance:
+      - { name: Deep clean oven, minutes: 1 h, every: 6 months, owner: Jordan, last_done: 4 months ago }
+      - { name: Organize pantry, minutes: 45, every: 3 months }
+    todos:
+      - { name: Fix loose cabinet hinge, minutes: 15, priority: medium, owner: Alex }
+      - { name: Replace fridge water filter, minutes: 10 }
+
+  - name: Laundry
+    floor: Downstairs
+    icon: laundry
+    color: butter
+    upkeep:
+      - { name: Fold & put away, minutes: 15, every: 2 days }
+    maintenance:
+      - { name: Change the air filter, minutes: 10, every: 3 months, last_done: 2026-09-01 }
+
+  - name: Entryway
+    floor: Downstairs
+    icon: door
+    color: pink
+    upkeep:
+      - Sweep                      # just a name works too: 15 min, weekly
+    todos:
+      - { name: Drop off donations, minutes: 20, priority: high, due: 2026-11-28 }

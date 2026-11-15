@@ -1,0 +1,12 @@
+{
+  "name": "Our Home",
+  "short_name": "Our Home",
+  "description": "A shared family chore tracker.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F4FC",
+  "theme_color": "#F7F4FC",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
