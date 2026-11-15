@@ -3,7 +3,7 @@ import {
 } from 'react';
 import type { AppData, CleaningSession, Completion, Floor, ID, Member, Room, Task } from '../domain/types';
 import { completedToday, homeCleanScore, startOfDay } from '../domain/schedule';
-import { AuthError, apiJson, publicPost, send, setLoggedOutHandler, tokens } from '../api';
+import { AuthError, apiJson, keepStorage, publicPost, send, setLoggedOutHandler, tokens } from '../api';
 
 /**
  * The household lives on the Django API. Changes apply locally right away
@@ -186,6 +186,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => { if (status === 'loading') reload(); }, [status, reload]);
+  useEffect(() => { if (status === 'ready') keepStorage(); }, [status]);
 
   // Pick up changes made on other phones.
   useEffect(() => {

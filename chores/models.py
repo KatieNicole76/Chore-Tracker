@@ -123,6 +123,12 @@ class Task(models.Model):
         return self.name
 
 
+# Completions that only set a chore's "last done" date when a home is set up (sample home or
+# household import). They are not real work, so the Family screen never counts them.
+STARTING_DATA_SAMPLE = 'sample'
+STARTING_DATA_IMPORT = 'import'
+
+
 class Completion(models.Model):
     id = models.CharField(primary_key=True, max_length=40, default=new_id)
     task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name='completions')

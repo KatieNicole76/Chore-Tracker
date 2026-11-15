@@ -10,11 +10,24 @@ import { ICON, Icon } from '../ui/icons';
 import { TaskRow } from '../ui/TaskRow';
 
 type Key = 'today' | 'maint' | 'todos';
+const OPEN_KEY = 'our-home:today-open';
+const DEFAULT_OPEN: Record<Key, boolean> = { today: true, maint: false, todos: false };
 
 export function Today() {
   const data = useData();
   const toggle = useToggle();
-  const [open, setOpen] = useState<Record<Key, boolean>>({ today: true, maint: false, todos: false });
+  // Which sections are open is remembered while you move around the app (and across reloads).
+  const [open, setOpenState] = useState<Record<Key, boolean>>(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(OPEN_KEY) || 'null');
+      if (saved && typeof saved === 'object') return { ...DEFAULT_OPEN, ...saved };
+    } catch { /* ignore */ }
+    return DEFAULT_OPEN;
+  });
+  const setOpen = (next: Record<Key, boolean>) => {
+    setOpenState(next);
+    try { sessionStorage.setItem(OPEN_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  };
   const me = data.members.find((m) => m.id === data.meId);
   const roomOf = (t: Task) => data.rooms.find((r) => r.id === t.roomId)!;
   const isDone = (t: Task) => !!completedToday(t.id, data.completions);
@@ -102,7 +115,7 @@ export function Today() {
                   const room = roomOf(t);
                   const owner = t.type !== 'upkeep' && t.ownerId ? data.members.find((m) => m.id === t.ownerId) : undefined;
                   const meta = t.type === 'oneTime'
-                    ? `${oneTimeLabel(t)} · ${formatMin(t.estimateMin)}`
+                    ? (t.when.kind === 'none' ? `${room.name} · ${formatMin(t.estimateMin)}` : `${oneTimeLabel(t)} · ${formatMin(t.estimateMin)}`)
                     : `${room.name} · ${formatMin(t.estimateMin)}`;
                   const going = leaving.has(t.id);
                   return (

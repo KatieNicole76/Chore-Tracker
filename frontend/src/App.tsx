@@ -15,9 +15,10 @@ import { CleanSetup } from './screens/CleanSetup';
 import { CleanSession } from './screens/CleanSession';
 import { CleanDone } from './screens/CleanDone';
 import { Settings } from './screens/Settings';
+import { MemberHistory } from './screens/MemberHistory';
 
 /** Screens that show the floating tab bar. Forms and the cleaning flow are full-screen. */
-const TAB_ROUTES = [/^\/$/, /^\/rooms$/, /^\/rooms\/[^/]+$/, /^\/maintenance$/, /^\/family$/];
+const TAB_ROUTES = [/^\/$/, /^\/rooms$/, /^\/rooms\/[^/]+$/, /^\/maintenance$/, /^\/family$/, /^\/family\/[^/]+$/];
 
 const centered = { minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12, padding: 24, textAlign: 'center' } as const;
 
@@ -67,6 +68,7 @@ function Shell() {
         <Route path="/tasks/:taskId" element={<TaskEdit />} />
         <Route path="/maintenance" element={<Maintenance />} />
         <Route path="/family" element={<Family />} />
+        <Route path="/family/:memberId" element={<MemberHistory />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/clean" element={<CleanSetup />} />
         <Route path="/clean/session" element={<CleanSession />} />

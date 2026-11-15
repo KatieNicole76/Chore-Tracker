@@ -30,18 +30,31 @@ export class AuthError extends Error {}
 let onLoggedOut: () => void = () => {};
 export function setLoggedOutHandler(fn: () => void) { onLoggedOut = fn; }
 
-async function refreshAccess(): Promise<string | null> {
-  const refresh = tokens.refresh();
-  if (!refresh) return null;
-  const res = await fetch(`${API_URL}/api/token/refresh/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refresh }),
-  });
-  if (!res.ok) return null;
-  const { access } = await res.json();
-  tokens.save(access);
-  return access;
+/**
+ * Renews the login in the background. The server hands back a fresh 1-year refresh
+ * token each time, so regular use keeps you signed in indefinitely.
+ * Returns the new access token, or null only when the saved login is truly invalid
+ * (expired/revoked). Network or server errors throw instead, so a Railway redeploy
+ * or a dropped connection never signs anyone out.
+ */
+let refreshing: Promise<string | null> | null = null;
+function refreshAccess(): Promise<string | null> {
+  // Several requests can hit a 401 at once; they all share one renewal.
+  refreshing ??= (async () => {
+    const refresh = tokens.refresh();
+    if (!refresh) return null;
+    const res = await fetch(`${API_URL}/api/token/refresh/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh }),
+    });
+    if (res.status === 400 || res.status === 401) return null;
+    if (!res.ok) throw new Error(`Couldn't renew the login right now (${res.status})`);
+    const data = await res.json();
+    tokens.save(data.access, data.refresh);
+    return data.access as string;
+  })().finally(() => { refreshing = null; });
+  return refreshing;
 }
 
 export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
@@ -66,6 +79,11 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
     }
   }
   return res;
+}
+
+/** Ask the browser not to clear this app's saved data (including the login) when space runs low. */
+export function keepStorage() {
+  try { navigator.storage?.persist?.().catch(() => {}); } catch { /* not supported */ }
 }
 
 export async function apiJson<T>(path: string, options: RequestInit = {}): Promise<T> {

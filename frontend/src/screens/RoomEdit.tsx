@@ -41,7 +41,8 @@ function RoomForm() {
   const chosen = suggestions.filter((t) => !skipped[`${icon}:${t.name}`]);
 
   const floor = data.floors.find((f) => f.id === floorId);
-  const back = () => nav(existing ? `/rooms/${existing.id}` : '/rooms');
+  // Go back to exactly where you came from (keeps the room's open tab).
+  const back = () => (window.history.length > 1 ? nav(-1) : nav(existing ? `/rooms/${existing.id}` : '/rooms'));
 
   const addFloor = () => {
     const n = draft.trim();
@@ -70,7 +71,8 @@ function RoomForm() {
         dispatch({ type: 'saveTask', task });
       }
     }
-    nav(`/rooms/${id}`, { replace: true });
+    if (existing) back();
+    else nav(`/rooms/${id}`, { replace: true });
   };
 
   return (

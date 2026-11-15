@@ -21,7 +21,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from chores.models import Completion, Floor, Household, Member, Room, Task, new_id
+from chores.models import STARTING_DATA_IMPORT, Completion, Floor, Household, Member, Room, Task, new_id
 
 COLORS = ['sky', 'peach', 'lilac', 'butter', 'mint', 'pink']
 ROLES = ['admin', 'adult', 'kid']
@@ -329,7 +329,7 @@ class Command(BaseCommand):
                 when = timezone.make_aware(datetime.combine(day, time(12, 0)))
                 Completion.objects.create(id=new_id('c'), task=task, member=who,
                                           completed_at=min(when, timezone.now()), minutes=task.estimate_min,
-                                          session_id='import')
+                                          session_id=STARTING_DATA_IMPORT)
 
     # ---------- Output ----------
 

@@ -128,7 +128,12 @@ REST_FRAMEWORK = {
     },
 }
 
+# Stay signed in like a native app: the short access token is renewed in the
+# background, and every renewal also hands out a fresh 1-year refresh token, so
+# anyone who opens the app at least once a year never sees the sign-in screen.
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(days=1),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=90),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=365),
+    'ROTATE_REFRESH_TOKENS': True,
+    'UPDATE_LAST_LOGIN': True,
 }

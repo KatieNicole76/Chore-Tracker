@@ -29,7 +29,7 @@ saved to the server and tagged with `session_id`.
 
 ## API (`/api/…`, JWT auth like the Recipe App)
 
-- `POST token/`, `POST token/refresh/`: sign in.
+- `POST token/`, `POST token/refresh/`: sign in. The access token lasts 1 day. Each refresh also returns a new refresh token valid for 1 year, so regular use keeps people signed in indefinitely. The app only signs someone out if their login is truly invalid, never because of a network or server error.
 - `POST register/`: create a login. Sends `name` plus either `householdName` (and `sample: true` to fill in the sample home) or `inviteCode` to join an existing home.
 - `GET users/me/`
 - `GET|PATCH household/`: everything the app needs in one response: household, `me`, members, floors, rooms, tasks, and completions from the last 400 days.
@@ -53,7 +53,8 @@ so check-offs from other phones show up.
 - **Maintenance:** "Now" if due within 7 days, otherwise "Future". Rooms show the number due.
 - **Suggested tasks:** when adding a room, typical chores for its icon are offered (`frontend/src/domain/suggestions.ts`). Every room gets Tidy up, Sweep floor and Mop floor (Outside gets a patio sweep instead).
 - **Start cleaning:** take the most-needed upkeep in the chosen rooms that fits the time, one room at a time, in floor order. Chosen rooms that get no tasks show "None".
-- **Family totals:** minutes completed per member since Monday. The top member gets the crown.
+- **Family totals:** minutes completed per member since Monday. The top member gets the crown. Tapping a person shows their past 7 days, grouped by day.
+- **Starting data:** completions created when a home is set up (sample home: `session_id='sample'`; household import: `'import'`) only set each chore's last-done date. They never count toward Family totals or a person's history.
 
 ## Possible next steps
 

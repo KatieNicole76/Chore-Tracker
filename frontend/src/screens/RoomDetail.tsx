@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useData, useToggle } from '../store/store';
 import type { Task } from '../domain/types';
 import {
@@ -19,7 +19,11 @@ export function RoomDetail() {
   const data = useData();
   const toggle = useToggle();
   const nav = useNavigate();
-  const [view, setView] = useState<View>('upkeep');
+  // The open tab lives in the URL (?tab=todos), so coming back from a task keeps you on it.
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab');
+  const view: View = tab === 'maintenance' || tab === 'todos' ? tab : 'upkeep';
+  const setView = (v: View) => setParams(v === 'upkeep' ? {} : { tab: v }, { replace: true });
   const [editing, setEditing] = useState<Task | null>(null);
   const room = data.rooms.find((r) => r.id === roomId);
   if (!room) return <NotFound what="Room" backTo="/rooms" backLabel="Back to rooms" />;
@@ -114,7 +118,7 @@ export function RoomDetail() {
             return (
               <TaskRow key={t.id} name={t.name} meta={`${formatMin(t.estimateMin)}${lastDone(t.id)}`} done={d}
                 onToggle={() => toggle(t.id)} editTo={`/tasks/${t.id}`}
-                trailing={<>{!d && <Chip tone={now ? 'ready' : 'later'}>{now ? 'Ready' : 'Later'}</Chip>}<Avatar member={member(t.ownerId)} /></>}
+                trailing={<>{!d && <Chip tone={now ? 'ready' : 'later'}>{now ? 'Ready' : 'Later'}</Chip>}{t.ownerId && <Avatar member={member(t.ownerId)} />}</>}
                 aside={d ? doneChip(t, 'Done today') : undefined} />
             );
           })}
@@ -130,7 +134,7 @@ export function RoomDetail() {
             return (
               <TaskRow key={t.id} name={t.name} meta={formatMin(t.estimateMin)} done={d}
                 onToggle={() => toggle(t.id)} editTo={`/tasks/${t.id}`}
-                trailing={<>{!d && <Chip tone={label === 'No date' ? 'later' : 'due'}>{label}</Chip>}<Avatar member={member(t.ownerId)} /></>}
+                trailing={<>{!d && t.when.kind !== 'none' && <Chip tone="due">{label}</Chip>}{t.ownerId && <Avatar member={member(t.ownerId)} />}</>}
                 aside={d ? doneChip(t, 'Done today') : undefined} />
             );
           })}

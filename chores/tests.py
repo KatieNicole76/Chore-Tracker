@@ -157,3 +157,37 @@ class PasswordTests(APITestCase):
         self.assertEqual(self.client.post('/api/users/me/password/', {'current': 'tidy-house-42', 'new': 'sparkly-home-77'}, format='json').status_code, 204)
         self.client.credentials()
         self.assertEqual(self.client.post('/api/token/', {'username': 'pat', 'password': 'sparkly-home-77'}, format='json').status_code, 200)
+
+
+class StaySignedInTests(APITestCase):
+    def test_refresh_hands_out_a_new_long_lived_refresh_token(self):
+        res = self.client.post('/api/register/', {'username': 'robin', 'password': 'tidy-house-42'}, format='json')
+        first = res.json()['refresh']
+        renewed = self.client.post('/api/token/refresh/', {'refresh': first}, format='json').json()
+        self.assertIn('access', renewed)
+        self.assertIn('refresh', renewed)
+        self.assertNotEqual(renewed['refresh'], first)
+        # The new refresh token works too (the app keeps chaining these).
+        again = self.client.post('/api/token/refresh/', {'refresh': renewed['refresh']}, format='json')
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(self.client.post('/api/token/refresh/', {'refresh': 'nonsense'}, format='json').status_code, 401)
+
+
+class SampleHistoryTests(APITestCase):
+    def test_sample_home_does_not_credit_anyone_with_work(self):
+        res = self.client.post('/api/register/', {'username': 'casey', 'password': 'tidy-house-42', 'sample': True}, format='json')
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.json()['access']}")
+        snap = self.client.get('/api/household/').json()
+        self.assertTrue(snap['completions'])
+        # Every sample completion is tagged as starting data, and there is at most one per chore.
+        self.assertEqual({c.get('sessionId') for c in snap['completions']}, {'sample'})
+        task_ids = [c['taskId'] for c in snap['completions']]
+        self.assertEqual(len(task_ids), len(set(task_ids)))
+
+    def test_real_check_off_is_not_tagged(self):
+        res = self.client.post('/api/register/', {'username': 'casey', 'password': 'tidy-house-42', 'sample': True}, format='json')
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.json()['access']}")
+        task = Task.objects.filter(type='oneTime').first()
+        day_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+        out = self.client.post(f'/api/tasks/{task.id}/toggle/', {'dayStart': day_start}, format='json').json()
+        self.assertNotIn('sessionId', out['completion'])

@@ -235,3 +235,12 @@ export function lastDoneLong(iso: string, now = new Date()): string {
   if (days === 1) return 'Yesterday';
   return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
 }
+
+/**
+ * Completions created when a home is set up (sample home or household import) only set
+ * each chore's "last done" date. They aren't real work, so the Family screen skips them.
+ */
+const STARTING_DATA = new Set(['sample', 'import']);
+export function isRealCompletion(c: Completion): boolean {
+  return !c.sessionId || !STARTING_DATA.has(c.sessionId);
+}

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { newId, useStore } from '../store/store';
 import type { MemberColor } from '../domain/types';
-import { formatMin, formatMinShort, startOfWeek } from '../domain/schedule';
+import { formatMin, formatMinShort, isRealCompletion, startOfWeek } from '../domain/schedule';
+import { Link } from 'react-router-dom';
 import { Avatar, Crown, Decor, ProgressBar } from '../ui/components';
 import { ICON, Icon, MEMBER_COLORS } from '../ui/icons';
 
@@ -28,7 +29,8 @@ export function Family() {
     setPanel(null);
   };
   const weekStart = startOfWeek(new Date()).getTime();
-  const week = data.completions.filter((c) => new Date(c.completedAt).getTime() >= weekStart);
+  // Only real check-offs count (not the starting "last done" dates from a sample home or import).
+  const week = data.completions.filter((c) => isRealCompletion(c) && new Date(c.completedAt).getTime() >= weekStart);
   const typeOf = (taskId: string) => data.tasks.find((t) => t.id === taskId)?.type;
 
   const totals = data.members.map((m) => {
@@ -95,12 +97,12 @@ export function Family() {
         <div className="card" style={{ overflow: 'hidden' }}>
           {totals.map((t, i) => {
             const isTop = t.minutes > 0 && t.minutes === top;
-            const isMe = t.member.id === data.currentMemberId;
+            const isMe = t.member.id === data.meId;
             const role = tag(t.member.role, t.member.age);
             return (
-              <button key={t.member.id} onClick={() => dispatch({ type: 'setCurrentMember', memberId: t.member.id })}
-                aria-label={`${t.member.name}${isMe ? ' (you)' : ''}: ${formatMin(t.minutes)} this week. Tap to switch to ${t.member.name}.`}
-                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: 0, borderBottom: i < totals.length - 1 ? '1.5px solid var(--divider)' : 0, background: isTop ? '#FFFBEC' : 'transparent', textAlign: 'left' }}>
+              <Link key={t.member.id} to={`/family/${t.member.id}`}
+                aria-label={`${t.member.name}${isMe ? ' (you)' : ''}: ${t.tasks} tasks, ${formatMin(t.minutes)} this week. See what they've done.`}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 10px 12px 14px', borderBottom: i < totals.length - 1 ? '1.5px solid var(--divider)' : 0, background: isTop ? '#FFFBEC' : 'transparent' }}>
                 <span style={{ position: 'relative', flex: 'none', paddingTop: isTop ? 6 : 0 }}>
                   {isTop && <Crown />}
                   <Avatar member={t.member} size={46} ring={isTop} />
@@ -108,21 +110,21 @@ export function Family() {
                 <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontSize: 15, fontWeight: 800 }}>{t.member.name}</span>
-                    {isTop && <span className="tag" style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: 'var(--butter-tint)', color: 'var(--butter-ink)' }}>Top cleaner</span>}
                     {role && <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: 'var(--gray-tint)', color: 'var(--gray-ink)' }}>{role}</span>}
                     {isMe && <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: 'var(--mint-tint)', color: 'var(--mint-ink)' }}>You</span>}
                     <span style={{ marginLeft: 'auto', fontSize: 13, color: 'var(--muted)', fontWeight: 700 }}>{formatMinShort(t.minutes)}</span>
                   </div>
                   <ProgressBar pct={all ? (t.minutes / all) * 100 : 0} color={MEMBER_COLORS[t.member.color].bar} height={7} />
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                    {t.tasks} tasks done{t.maint ? ` · ${t.maint} maintenance` : ''}
+                    {t.tasks} {t.tasks === 1 ? 'task' : 'tasks'} done{t.maint ? ` · ${t.maint} maintenance` : ''}
                   </div>
                 </div>
-              </button>
+                <Icon d={ICON.right} size={18} style={{ color: 'var(--chevron)' }} />
+              </Link>
             );
           })}
         </div>
-        <p className="meta" style={{ margin: '4px 4px 0' }}>Tap a person to check off chores as them on this device.</p>
+        <p className="meta" style={{ margin: '4px 4px 0' }}>Tap a person to see what they've done this past week.</p>
       </section>
 
     </div>

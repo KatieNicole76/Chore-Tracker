@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from .models import Completion, Floor, Household, Member, Room, Task, new_id
+from .models import STARTING_DATA_SAMPLE, Completion, Floor, Household, Member, Room, Task, new_id
 
 ROOMS = [
     # key, floor, name, icon, tint
@@ -77,16 +77,6 @@ ONCE = [
     ('entry', 'Touch up hallway paint', 45, 'low', 'none'),
 ]
 
-INTERVAL_DAYS = {'daily': 1, 'weekly': 7, 'monthly': 30}
-UNIT_DAYS = {'days': 1, 'weeks': 7, 'months': 30}
-
-
-def _interval(f):
-    if f['freq_kind'] == 'every':
-        return f['freq_n'] * UNIT_DAYS[f['freq_unit']]
-    return INTERVAL_DAYS[f['freq_kind']]
-
-
 def ensure_default_floors(household: Household):
     if not household.floors.exists():
         Floor.objects.create(id=new_id('f'), household=household, name='Upstairs', sort_order=0)
@@ -114,22 +104,20 @@ def seed_sample(household: Household, member: Member):
         t = (now - timedelta(days=days)).replace(hour=hour, minute=0, second=0, microsecond=0)
         return min(t, now - timedelta(minutes=1))
 
+    # One "last done" per chore so the rooms look lived-in. These are tagged as starting
+    # data (session_id SAMPLE), so they never count as anyone's work on the Family screen.
     completions = []
     for n, (room, name, mins, freq, last) in enumerate(UPKEEP):
         t = Task.objects.create(id=new_id('t'), household=household, room=rooms[room], type='upkeep',
                                 name=name, estimate_min=mins, created_at=created, **freq)
-        step = max(1, _interval(freq))
-        d = last
-        while d <= max(last, 6):
-            completions.append(Completion(id=new_id('c'), task=t, member=member,
-                                          completed_at=ago(d, 9 + n % 10), minutes=mins))
-            d += step
+        completions.append(Completion(id=new_id('c'), task=t, member=member, completed_at=ago(last, 9 + n % 10),
+                                      minutes=mins, session_id=STARTING_DATA_SAMPLE))
     for room, name, mins, freq, last in MAINT:
         t = Task.objects.create(id=new_id('t'), household=household, room=rooms[room], type='maintenance',
                                 name=name, estimate_min=mins, created_at=created, **freq)
         if last is not None:
-            completions.append(Completion(id=new_id('c'), task=t, member=member,
-                                          completed_at=ago(last), minutes=mins))
+            completions.append(Completion(id=new_id('c'), task=t, member=member, completed_at=ago(last),
+                                          minutes=mins, session_id=STARTING_DATA_SAMPLE))
     today = timezone.localdate()
     monday = today - timedelta(days=today.weekday())
     saturday = today + timedelta(days=(5 - today.weekday()) % 7 or 7)
