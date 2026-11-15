@@ -10,6 +10,7 @@ import { Avatar, Chip, Decor, ProgressBar, RoomIcon, STATUS, Segmented } from '.
 import { ICON, Icon, ROOM_TINTS } from '../ui/icons';
 import { TaskRow } from '../ui/TaskRow';
 import { DoneDateSheet } from '../ui/DoneDateSheet';
+import { NotFound } from '../ui/NotFound';
 
 type View = 'upkeep' | 'maintenance' | 'todos';
 
@@ -21,7 +22,7 @@ export function RoomDetail() {
   const [view, setView] = useState<View>('upkeep');
   const [editing, setEditing] = useState<Task | null>(null);
   const room = data.rooms.find((r) => r.id === roomId);
-  if (!room) return <div className="screen"><h1 className="title">Room not found</h1><Link to="/rooms">Back to rooms</Link></div>;
+  if (!room) return <NotFound what="Room" backTo="/rooms" backLabel="Back to rooms" />;
 
   const floor = data.floors.find((f) => f.id === room.floorId);
   const upkeep = upkeepFor(room.id, data.tasks).sort((a, b) => byDays(daysUntilDue(a, data.completions), daysUntilDue(b, data.completions)));

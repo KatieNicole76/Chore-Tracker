@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { NotFound } from '../ui/NotFound';
 import { useNavigate, useParams } from 'react-router-dom';
 import { newId, useStore } from '../store/store';
 import type { RoomTint, Task } from '../domain/types';
@@ -10,7 +11,18 @@ import { ROOM_ICON_FILES, resolveRoomIcon } from '../ui/roomIcons';
 
 const fl = { minHeight: 44, padding: '0 16px', borderRadius: 999, border: '1.5px solid var(--line-strong)', background: '#fff', font: '800 14px var(--font-body)', display: 'inline-flex', alignItems: 'center', gap: 6 } as const;
 
+/** Edit an existing room (or a new one); a link to a deleted room shows "not found" instead of a blank form. */
 export function RoomEdit() {
+  const { roomId } = useParams();
+  const { data } = useStore();
+  const archived = false;
+  if (roomId && (!data.rooms.some((x) => x.id === roomId) || archived)) {
+    return <NotFound what="Room" backTo={'/rooms'} backLabel="Back to rooms" />;
+  }
+  return <RoomForm />;
+}
+
+function RoomForm() {
   const { roomId } = useParams();
   const { data, dispatch } = useStore();
   const nav = useNavigate();

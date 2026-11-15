@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { NotFound } from '../ui/NotFound';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { newId, useStore } from '../store/store';
 import type { Frequency, FrequencyUnit, ID, OneTimeWhen, Priority, Task, TaskType } from '../domain/types';
@@ -19,7 +20,18 @@ const TIME_OPTS: Record<'short' | 'long', [number, string][]> = {
   long: [[15, '15m'], [30, '30m'], [60, '1 h'], [120, '2 h']],
 };
 
+/** Edit an existing task (or a new one); a link to a deleted task shows "not found" instead of a blank form. */
 export function TaskEdit() {
+  const { taskId } = useParams();
+  const { data } = useStore();
+  const archived = data.tasks.find((t) => t.id === taskId)?.archived;
+  if (taskId && (!data.tasks.some((x) => x.id === taskId) || archived)) {
+    return <NotFound what="Task" backTo={'/'} backLabel="Back to today" />;
+  }
+  return <TaskForm />;
+}
+
+function TaskForm() {
   const { taskId } = useParams();
   const [params] = useSearchParams();
   const { data, dispatch } = useStore();
