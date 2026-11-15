@@ -117,6 +117,8 @@ export interface Completion {
 export interface CleaningSession {
   id: ID;
   floorId: ID | 'all';
+  /** Set when cleaning just one room (the "Clean room" button in a room). */
+  roomId?: ID;
   minutes: number;
   /** Rooms in cleaning order with the planned upkeep task ids. Empty = "None". */
   plan: { roomId: ID; taskIds: ID[] }[];

@@ -12,8 +12,10 @@ export function remainingSeconds(s: CleaningSession, now = Date.now()) {
   return Math.max(0, Math.round(total - (now - new Date(s.startedAt).getTime()) / 1000));
 }
 
-export function sessionAreaLabel(floorId: string, floors: { id: string; name: string }[]) {
-  return floorId === 'all' ? 'Whole home' : floors.find((f) => f.id === floorId)?.name ?? 'Home';
+/** "Kitchen" for a one-room clean, otherwise the floor name or "Whole home". */
+export function sessionAreaLabel(s: Pick<CleaningSession, 'floorId' | 'roomId'>, data: { floors: { id: string; name: string }[]; rooms: { id: string; name: string }[] }) {
+  if (s.roomId) return data.rooms.find((r) => r.id === s.roomId)?.name ?? 'This room';
+  return s.floorId === 'all' ? 'Whole home' : data.floors.find((f) => f.id === s.floorId)?.name ?? 'Home';
 }
 
 export function CleanSession() {
@@ -60,7 +62,7 @@ export function CleanSession() {
         <span aria-hidden="true" style={{ position: 'absolute', width: 10, height: 10, borderRadius: '50%', background: '#fff', top: 92, right: 120 }} />
         <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <button className="icon-btn" style={{ marginLeft: -12 }} aria-label="Home" onClick={() => nav('/')}><Icon d={ICON.back} /></button>
-          <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--mint-ink)' }}>{sessionAreaLabel(s.floorId, data.floors)} · {s.minutes} min</span>
+          <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--mint-ink)' }}>{sessionAreaLabel(s, data)} · {s.minutes} min</span>
           <button aria-label="Add 10 minutes" onClick={addTen}
             style={{ minHeight: 36, padding: '0 12px', borderRadius: 999, border: 0, background: '#fff', font: '800 13px var(--font-body)' }}>+10 min</button>
         </div>

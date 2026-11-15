@@ -25,7 +25,7 @@ export function CleanDone() {
 
   const minutes = s.doneTaskIds.reduce((n, id) => n + (data.tasks.find((t) => t.id === id)?.estimateMin ?? 0), 0);
   const gain = Math.max(0, homeCleanScore(data) - s.startScore);
-  const area = sessionAreaLabel(s.floorId, data.floors);
+  const area = sessionAreaLabel(s, data);
   const finish = (to: string) => { dispatch({ type: 'endSession' }); nav(to, { replace: true }); };
 
   const stat = (value: string | number, label: string) => (

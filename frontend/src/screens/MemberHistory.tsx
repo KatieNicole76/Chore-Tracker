@@ -19,7 +19,7 @@ function dayHeading(day: Date, today: Date): string {
 /** What one person has checked off over the past week, newest first, grouped by day. */
 export function MemberHistory() {
   const { memberId } = useParams();
-  const { data, dispatch } = useStore();
+  const { data } = useStore();
   const nav = useNavigate();
   const member = data.members.find((m) => m.id === memberId);
   if (!member) return <NotFound what="Person" backTo="/family" backLabel="Back to family" />;
@@ -38,7 +38,6 @@ export function MemberHistory() {
   }
 
   const isMe = member.id === data.meId;
-  const checkingOffAs = member.id === data.currentMemberId;
 
   return (
     <div className="screen compact" style={{ paddingTop: 14 }}>
@@ -55,21 +54,6 @@ export function MemberHistory() {
           <div className="sub">Past week · {done.length} {done.length === 1 ? 'task' : 'tasks'} · {formatMin(minutes)}</div>
         </div>
       </header>
-
-      {!isMe || !checkingOffAs ? (
-        checkingOffAs ? (
-          <div className="note" style={{ background: 'var(--mint-tint)', color: 'var(--mint-ink)', display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ flex: 1 }}>Chores checked off on this device count for {member.name}.</span>
-            <button className="btn outline" style={{ minHeight: 36, fontSize: 12, padding: '0 12px' }}
-              onClick={() => dispatch({ type: 'setCurrentMember', memberId: data.meId })}>Switch back to me</button>
-          </div>
-        ) : (
-          <button className="btn outline" style={{ alignSelf: 'flex-start', minHeight: 40, fontSize: 13 }}
-            onClick={() => dispatch({ type: 'setCurrentMember', memberId: member.id })}>
-            Check off chores as {isMe ? 'me' : member.name} on this device
-          </button>
-        )
-      ) : null}
 
       {done.length === 0 && (
         <div className="card" style={{ padding: '22px 18px', textAlign: 'center' }}>

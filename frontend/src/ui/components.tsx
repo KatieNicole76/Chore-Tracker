@@ -12,8 +12,9 @@ export function LogoMark({ size = 42 }: { size?: number }) {
   return (
     <span style={{ width: size, height: size, borderRadius: size / 3, background: 'var(--mint-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
       <svg width={inner} height={inner} viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M5.5 10v9.5h13V10" fill="#fff" stroke="#1F5A45" strokeWidth="2" strokeLinejoin="round" />
-        <path d="M3 11 12 4l9 7" fill="none" stroke="#1F5A45" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        {/* Whole house in pastel purple with a darker purple outline */}
+        <path d="M5.5 19.5V10.2L12 5l6.5 5.2v9.3z" fill="#DCD2F7" stroke="#4E3D8C" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M3 11 12 4l9 7" fill="none" stroke="#4E3D8C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M12 17.4c-1.7-1.1-2.7-2-2.7-3.1a1.35 1.35 0 0 1 2.7-.4 1.35 1.35 0 0 1 2.7.4c0 1.1-1 2-2.7 3.1z" fill="#F08F84" />
       </svg>
     </span>
@@ -36,7 +37,8 @@ export function HouseIllustration({ width = 124, height = 104, happy = false }: 
         <path d="M12 56 62 16l50 40" fill="#F9CDB8" />
         <path d="M12 56 62 16l50 40" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M62 46c-3.6-2.3-5.8-4.3-5.8-6.6a2.9 2.9 0 0 1 5.8-.8 2.9 2.9 0 0 1 5.8.8c0 2.3-2.2 4.3-5.8 6.6z" fill="#F08F84" />
-        <rect x="53" y="68" width="18" height="30" rx="9" fill="#B9A8E8" />
+        {/* Door: rounded top, flat bottom sitting flush with the bottom of the house */}
+        <path d="M53 98V77a9 9 0 0 1 18 0v21z" fill="#B9A8E8" />
         <rect x="31" y="62" width="15" height="14" rx="4" fill="#BFDDF5" />
         <rect x="78" y="62" width="15" height="14" rx="4" fill="#BFDDF5" />
         {happy && <path d="M34 88q4 3 8 0M82 88q4 3 8 0" fill="none" stroke="#F2A097" strokeWidth="2" strokeLinecap="round" />}
@@ -62,13 +64,17 @@ export function Decor({ size, color, opacity = 1, style }: { size: number; color
 
 /* ---------- Atoms ---------- */
 
-export function Avatar({ member, size = 28, ring }: { member: Member | null | undefined; size?: number; ring?: boolean }) {
+/**
+ * A person's avatar: their photo if they have one, otherwise their initial on their color.
+ * No member = "Anyone" (dashed +). `ring` = the gold top-cleaner ring; `shadow` = a custom ring (e.g. selected).
+ */
+export function Avatar({ member, size = 28, ring, shadow }: { member: Member | null | undefined; size?: number; ring?: boolean; shadow?: string }) {
   const fs = Math.round(size * 0.36);
   if (!member) {
-    return <span className="av" title="Anyone" style={{ width: size, height: size, fontSize: fs, background: '#fff', color: 'var(--muted)', border: '1.5px dashed var(--ring)' }}>+</span>;
+    return <span className="av" title="Anyone" style={{ width: size, height: size, fontSize: fs, background: '#fff', color: 'var(--muted)', border: '1.5px dashed var(--ring)', boxShadow: shadow }}>+</span>;
   }
   const c = MEMBER_COLORS[member.color];
-  const ringShadow = ring ? '0 0 0 3px #F7D46A' : undefined;
+  const ringShadow = shadow ?? (ring ? '0 0 0 3px #F7D46A' : undefined);
   if (member.photo) {
     return (
       <img className="av" src={member.photo} alt="" title={member.name} width={size} height={size}
@@ -92,7 +98,10 @@ const CHIP: Record<ChipTone, CSSProperties> = {
   later: { background: 'var(--gray-tint)', color: 'var(--gray-ink)' },
   ready: { background: 'var(--lilac-tint)', color: 'var(--lilac-ink)' },
 };
-export function Chip({ tone, children }: { tone: ChipTone; children: ReactNode }) {
+export function Chip({ tone, children, onClick, label }: { tone: ChipTone; children: ReactNode; onClick?: () => void; label?: string }) {
+  if (onClick) {
+    return <button className="chip chip-tap" style={CHIP[tone]} onClick={onClick} aria-label={label}>{children}</button>;
+  }
   return <span className="chip" style={CHIP[tone]}>{children}</span>;
 }
 

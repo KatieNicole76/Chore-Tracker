@@ -12,7 +12,6 @@ import { AuthError, apiJson, keepStorage, publicPost, send, setLoggedOutHandler,
  * and any in-progress cleaning session stay on this device.
  */
 
-const MEMBER_KEY = 'our-home:member';
 const SESSION_KEY = 'our-home:session';
 
 let idCounter = 0;
@@ -28,13 +27,13 @@ type Action =
   | { type: 'addFloor'; floor: Floor }
   | { type: 'addMember'; member: Member }
   | { type: 'moveCompletion'; completionId: ID; completedAt: string }
+  | { type: 'logTask'; taskId: ID; completionId: ID; completedAt: string }
   | { type: 'updateMember'; memberId: ID; patch: Partial<Pick<Member, 'name' | 'color' | 'photo'>> }
   | { type: 'renameHousehold'; name: string }
   | { type: 'startSession'; session: CleaningSession }
   | { type: 'sessionToggle'; taskId: ID; completionId: ID }
   | { type: 'sessionUpdate'; patch: Partial<CleaningSession> }
-  | { type: 'endSession' }
-  | { type: 'setCurrentMember'; memberId: ID };
+  | { type: 'endSession' };
 
 interface Snapshot {
   household: AppData['household'];
@@ -76,10 +75,8 @@ function toggleCompletion(state: AppData, taskId: ID, completionId: ID, sessionI
 function reducer(state: AppData | null, a: Action): AppData | null {
   if (a.type === 'load') {
     const { me, ...rest } = a.snapshot;
-    const saved = readLocal<ID>(MEMBER_KEY);
-    const has = (id: ID | null | undefined) => !!id && rest.members.some((m) => m.id === id);
-    const currentMemberId = has(state?.currentMemberId) ? state!.currentMemberId : has(saved) ? saved! : me;
-    return { ...rest, meId: me, currentMemberId, session: state ? state.session : readLocal<CleaningSession>(SESSION_KEY) };
+    // Check-offs always count for whoever is signed in on this device.
+    return { ...rest, meId: me, currentMemberId: me, session: state ? state.session : readLocal<CleaningSession>(SESSION_KEY) };
   }
   if (!state) return state;
   switch (a.type) {
@@ -100,6 +97,14 @@ function reducer(state: AppData | null, a: Action): AppData | null {
       members: state.members.map((m) => (m.id === a.memberId ? { ...m, ...a.patch, ...(a.patch.name ? { initial: a.patch.name[0].toUpperCase() } : {}) } : m)),
     };
     case 'renameHousehold': return { ...state, household: { ...state.household, name: a.name } };
+    case 'logTask': {
+      const task = state.tasks.find((t) => t.id === a.taskId);
+      if (!task) return state;
+      return {
+        ...state,
+        completions: [...state.completions, { id: a.completionId, taskId: a.taskId, memberId: state.currentMemberId, completedAt: a.completedAt, minutes: task.estimateMin }],
+      };
+    }
     case 'moveCompletion': return {
       ...state,
       completions: state.completions.map((c) => (c.id === a.completionId ? { ...c, completedAt: a.completedAt } : c)),
@@ -114,7 +119,6 @@ function reducer(state: AppData | null, a: Action): AppData | null {
     }
     case 'sessionUpdate': return state.session ? { ...state, session: { ...state.session, ...a.patch } } : state;
     case 'endSession': return { ...state, session: null };
-    case 'setCurrentMember': return { ...state, currentMemberId: a.memberId };
   }
 }
 
@@ -133,6 +137,7 @@ function requestFor(a: Action, state: AppData): (() => Promise<unknown>) | null 
     case 'addMember': return () => send('POST', '/api/members/', a.member);
     case 'updateMember': return () => send('PATCH', `/api/members/${a.memberId}/`, a.patch);
     case 'renameHousehold': return () => send('PATCH', '/api/household/', { name: a.name });
+    case 'logTask': return () => send('POST', `/api/tasks/${a.taskId}/log/`, { completionId: a.completionId, completedAt: a.completedAt });
     case 'moveCompletion': return () => send('PATCH', `/api/completions/${a.completionId}/`, { completedAt: a.completedAt });
     default: return null;
   }
@@ -169,7 +174,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     tokens.clear();
-    writeLocal(MEMBER_KEY, null);
+    writeLocal('our-home:member', null); // setting from older versions
     writeLocal(SESSION_KEY, null);
     setStatus('signedOut');
   }, []);
@@ -199,7 +204,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!data) return;
-    writeLocal(MEMBER_KEY, data.currentMemberId);
     writeLocal(SESSION_KEY, data.session);
   }, [data]);
 

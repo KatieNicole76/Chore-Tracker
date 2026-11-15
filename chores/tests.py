@@ -191,3 +191,18 @@ class SampleHistoryTests(APITestCase):
         day_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
         out = self.client.post(f'/api/tasks/{task.id}/toggle/', {'dayStart': day_start}, format='json').json()
         self.assertNotIn('sessionId', out['completion'])
+
+
+class LogTaskTests(APITestCase):
+    def test_log_a_check_off_on_an_earlier_day(self):
+        res = self.client.post('/api/register/', {'username': 'drew', 'password': 'tidy-house-42', 'sample': True}, format='json')
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.json()['access']}")
+        task = Task.objects.filter(type='upkeep').first()
+        yesterday = (timezone.now() - timezone.timedelta(days=1)).replace(microsecond=0)
+        out = self.client.post(f'/api/tasks/{task.id}/log/', {'completedAt': yesterday.isoformat(), 'completionId': 'c_log'}, format='json')
+        self.assertEqual(out.status_code, 201, out.content)
+        c = Completion.objects.get(pk='c_log')
+        self.assertEqual(c.completed_at, yesterday)
+        self.assertEqual(c.session_id, '')  # real work, counts on the Family screen
+        future = (timezone.now() + timezone.timedelta(days=2)).isoformat()
+        self.assertEqual(self.client.post(f'/api/tasks/{task.id}/log/', {'completedAt': future}, format='json').status_code, 400)

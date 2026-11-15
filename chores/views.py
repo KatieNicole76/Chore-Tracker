@@ -293,6 +293,31 @@ def toggle_task(request, pk):
     return Response({'done': True, 'completion': completion_json(c)}, status=status.HTTP_201_CREATED)
 
 
+
+@api_view(['POST'])
+def log_task(request, pk):
+    """
+    Record that a task was done on a given day (e.g. "I actually did this yesterday").
+    Unlike toggle, this always adds a check-off. Body: {completedAt (ISO, not in the future), completionId?}
+    """
+    me = _member(request)
+    try:
+        t = Task.objects.get(pk=pk, household=me.household)
+    except Task.DoesNotExist:
+        raise NotFound()
+    when = parse_datetime(str(request.data.get('completedAt') or ''))
+    if not when:
+        raise ValidationError({'completedAt': 'A date and time is required'})
+    if timezone.is_naive(when):
+        when = timezone.make_aware(when)
+    if when > timezone.now() + timedelta(minutes=5):
+        raise ValidationError({'completedAt': "That's in the future"})
+    c = Completion.objects.create(
+        id=_id(request.data.get('completionId'), 'c'), task=t, member=me,
+        completed_at=when, minutes=t.estimate_min,
+    )
+    return Response({'completion': completion_json(c)}, status=status.HTTP_201_CREATED)
+
 # ---------- Completions ----------
 
 @api_view(['PATCH'])

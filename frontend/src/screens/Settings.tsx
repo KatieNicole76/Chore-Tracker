@@ -7,24 +7,44 @@ import { ChangePassword } from '../ui/ChangePassword';
 
 /** Crops the picked image to a centered square and shrinks it to 256px JPEG (usually 15–40 KB). */
 async function toAvatarDataUrl(file: File, size = 256): Promise<string> {
-  const url = URL.createObjectURL(file);
+  const { source, width, height, done } = await loadImage(file);
   try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const side = Math.min(img.naturalWidth, img.naturalHeight);
-    const sx = (img.naturalWidth - side) / 2;
-    const sy = (img.naturalHeight - side) / 2;
+    const side = Math.min(width, height);
+    const sx = (width - side) / 2;
+    const sy = (height - side) / 2;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size;
     const g = canvas.getContext('2d')!;
     g.fillStyle = '#fff';
     g.fillRect(0, 0, size, size);
-    g.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+    g.drawImage(source, sx, sy, side, side, 0, 0, size, size);
     return canvas.toDataURL('image/jpeg', 0.85);
   } finally {
-    URL.revokeObjectURL(url);
+    done();
   }
+}
+
+/**
+ * Opens a picked photo for drawing. createImageBitmap is the sturdy path (it also applies the
+ * phone's rotation); older browsers fall back to an <img> load event, with a timeout so a bad
+ * file can never leave the button stuck.
+ */
+async function loadImage(file: File): Promise<{ source: CanvasImageSource; width: number; height: number; done: () => void }> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      return { source: bmp, width: bmp.width, height: bmp.height, done: () => bmp.close() };
+    } catch { /* fall back below */ }
+  }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), 15000);
+    img.onload = () => { clearTimeout(timer); resolve(); };
+    img.onerror = () => { clearTimeout(timer); reject(new Error('unreadable')); };
+    img.src = url;
+  });
+  return { source: img, width: img.naturalWidth, height: img.naturalHeight, done: () => URL.revokeObjectURL(url) };
 }
 
 const sectionTitle = { margin: '0 4px' } as const;

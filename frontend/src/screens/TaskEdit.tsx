@@ -4,8 +4,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { newId, useStore } from '../store/store';
 import type { Frequency, FrequencyUnit, ID, OneTimeWhen, Priority, Task, TaskType } from '../domain/types';
 import { isoDate, lastCompletion, lastDoneLong } from '../domain/schedule';
-import { FormHeader, OptionGrid, RoomIcon } from '../ui/components';
-import { ICON, Icon, MEMBER_COLORS } from '../ui/icons';
+import { Avatar, FormHeader, OptionGrid, RoomIcon } from '../ui/components';
+import { ICON, Icon } from '../ui/icons';
 import { DoneDateSheet } from '../ui/DoneDateSheet';
 
 type FreqKind = Frequency['kind'];
@@ -228,13 +228,10 @@ function TaskForm() {
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Owner">
               {[null, ...data.members].map((m) => {
                 const on = (m?.id ?? null) === owner;
-                const c = m ? MEMBER_COLORS[m.color] : null;
                 return (
                   <button key={m?.id ?? 'anyone'} aria-pressed={on} onClick={() => setOwner(m?.id ?? null)}
                     style={{ border: 0, background: 'none', padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, font: '700 12px var(--font-body)', minWidth: 52 }}>
-                    <span className="av" style={{ width: 44, height: 44, fontSize: 15, boxShadow: on ? ring : undefined, ...(c ? { background: c.bg, color: c.fg } : { background: '#fff', color: 'var(--muted)', border: '1.5px dashed var(--ring)' }) }}>
-                      {m?.initial ?? '+'}
-                    </span>
+                    <Avatar member={m} size={44} shadow={on ? ring : undefined} />
                     {m?.name ?? 'Anyone'}
                   </button>
                 );

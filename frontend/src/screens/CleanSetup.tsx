@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { newId, useStore } from '../store/store';
 import type { ID } from '../domain/types';
 import { buildPlan } from '../domain/session';
-import { Decor } from '../ui/components';
+import { Decor, RoomIcon } from '../ui/components';
 import { ICON, Icon, ROOM_TINTS, RoomsGridIcon } from '../ui/icons';
 
 const TIMES = [15, 30, 45, 60, 90];
@@ -14,11 +14,13 @@ export function CleanSetup() {
   const [params] = useSearchParams();
   const floors = [...data.floors].sort((a, b) => a.sortOrder - b.sortOrder);
   const [area, setArea] = useState<ID | 'all'>(params.get('floor') ?? floors[0]?.id ?? 'all');
-  const [mins, setMins] = useState(60);
+  // Opened from a room's "Clean room" button: clean just that room.
+  const singleRoom = data.rooms.find((r) => r.id === params.get('room'));
+  const [mins, setMins] = useState(singleRoom ? 30 : 60);
   const [off, setOff] = useState<Record<ID, boolean>>({});
   const [menu, setMenu] = useState<'area' | 'rooms' | null>(null);
 
-  const inArea = data.rooms
+  const inArea = singleRoom ? [singleRoom] : data.rooms
     .filter((r) => area === 'all' || r.floorId === area)
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const chosen = inArea.filter((r) => !off[r.id]);
@@ -31,7 +33,7 @@ export function CleanSetup() {
     dispatch({
       type: 'startSession',
       session: {
-        id: newId('s'), floorId: area, minutes: mins,
+        id: newId('s'), floorId: singleRoom ? singleRoom.floorId : area, roomId: singleRoom?.id, minutes: mins,
         plan: [
           ...plan.rooms.map((p) => ({ roomId: p.room.id, taskIds: p.tasks.map((t) => t.id) })),
           ...plan.emptyRooms.map((r) => ({ roomId: r.id, taskIds: [] })),
@@ -55,6 +57,15 @@ export function CleanSetup() {
       <div style={{ position: 'relative', padding: '0 20px 16px', display: 'flex', flexDirection: 'column', gap: 18, flex: 1 }}>
         <h1 className="title">Let's tidy up</h1>
 
+        {singleRoom ? (
+          <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px' }}>
+            <RoomIcon room={singleRoom} size={40} iconSize={22} />
+            <div>
+              <div className="h" style={{ fontSize: 18 }}>{singleRoom.name}</div>
+              <div className="meta">{floors.find((f) => f.id === singleRoom.floorId)?.name}</div>
+            </div>
+          </div>
+        ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, position: 'relative', zIndex: 4 }}
           onClick={(e) => e.stopPropagation()}>
           <div style={{ position: 'relative' }}>
@@ -100,6 +111,7 @@ export function CleanSetup() {
             )}
           </div>
         </div>
+        )}
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <h2 className="lbl">How long</h2>
@@ -111,7 +123,7 @@ export function CleanSetup() {
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <h2 className="lbl">Your list</h2>
-            <span style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 700 }}>{plan.taskCount} tasks · {plan.rooms.length} rooms</span>
+            <span style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 700 }}>{plan.taskCount} {plan.taskCount === 1 ? 'task' : 'tasks'} · {plan.rooms.length} {plan.rooms.length === 1 ? 'room' : 'rooms'}</span>
           </div>
           <div className="h" style={{ fontSize: 26 }}>{plan.plannedMinutes} of {mins} min</div>
           <div style={{ height: 10, borderRadius: 5, background: 'var(--track)', overflow: 'hidden', display: 'flex' }}>
@@ -135,6 +147,7 @@ export function CleanSetup() {
               </div>
             ))}
             {chosen.length === 0 && <div className="meta">Pick at least one room.</div>}
+            {singleRoom && plan.taskCount === 0 && <div className="meta">Everything here was done recently. Nothing needs doing right now.</div>}
           </div>
         </section>
       </div>
