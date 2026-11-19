@@ -119,9 +119,13 @@ export function dueChip(task: UpkeepTask, completions: Completion[], now = new D
   return { label: `In ${d} days`, tone: 'later' };
 }
 
-/** Freshness of a single upkeep task, 0..1. */
+/**
+ * Freshness of a single upkeep task, 0..1. Not due yet = fully fresh (1).
+ * Once due it starts at 0.5 and falls to 0 when a full interval overdue.
+ */
 function freshness(ratio: number): number {
-  return Math.max(0, Math.min(1, 1.5 - ratio));
+  if (ratio < 1) return 1;
+  return Math.max(0, Math.min(1, 1 - ratio / 2));
 }
 
 export function upkeepFor(roomId: ID, tasks: Task[]): UpkeepTask[] {

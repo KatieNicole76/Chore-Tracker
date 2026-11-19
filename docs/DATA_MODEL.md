@@ -49,7 +49,7 @@ so check-offs from other phones show up.
 - **As needed:** never due, not in Today's list or Start cleaning, and doesn't count toward the Clean score. It can still be ticked off, which records when it was last done.
 - **Due ratio** = days since last completion ÷ interval. A task that's never been done counts from when it was added, so it comes due after its first cycle.
 - **Upkeep chip:** "Done today" / "Due today" / "Tomorrow" / "In N days". The words *late* and *overdue* are never used.
-- **Room Clean score:** the average of `clamp(1.5 − ratio, 0, 1)` over the room's upkeep only. 75%+ is Clean, 40–74% is Due, under 40% is "Needs care".
+- **Room Clean score:** the average freshness over the room's upkeep only. A task that isn't due yet (ratio < 1) counts as 1; once due it's `clamp(1 − ratio / 2, 0, 1)` — 50% on its due day, 0% once a full extra interval has passed. A room with nothing due is 100%. 75%+ is Clean, 40–74% is Due, under 40% is "Needs care".
 - **Maintenance:** "Now" if due within 7 days, otherwise "Future". Rooms show the number due.
 - **Suggested tasks:** when adding a room, typical chores for its icon are offered (`frontend/src/domain/suggestions.ts`). Every room gets Tidy up, Sweep floor and Mop floor (Outside gets a patio sweep instead).
 - **Start cleaning:** take the most-needed upkeep in the chosen rooms that fits the time, one room at a time, in floor order. Chosen rooms that get no tasks show "None".
