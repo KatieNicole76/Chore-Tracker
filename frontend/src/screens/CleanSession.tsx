@@ -2,9 +2,18 @@ import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { newId, useStore } from '../store/store';
 import type { CleaningSession } from '../domain/types';
+import { formatMin } from '../domain/schedule';
 import { RoomIcon } from '../ui/components';
 import { TaskRow } from '../ui/TaskRow';
 import { ICON, Icon } from '../ui/icons';
+
+/** 45:00 under an hour, 1:30:00 from an hour up. */
+export function formatClock(sec: number) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const ss = String(sec % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
 
 export function remainingSeconds(s: CleaningSession, now = Date.now()) {
   if (s.pausedRemaining !== null) return s.pausedRemaining;
@@ -62,16 +71,16 @@ export function CleanSession() {
         <span aria-hidden="true" style={{ position: 'absolute', width: 10, height: 10, borderRadius: '50%', background: '#fff', top: 92, right: 120 }} />
         <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <button className="icon-btn" style={{ marginLeft: -12 }} aria-label="Home" onClick={() => nav('/')}><Icon d={ICON.back} /></button>
-          <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--mint-ink)' }}>{sessionAreaLabel(s, data)} · {s.minutes} min</span>
+          <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--mint-ink)' }}>{sessionAreaLabel(s, data)} · {formatMin(s.minutes)}</span>
           <button aria-label="Add 10 minutes" onClick={addTen}
             style={{ minHeight: 36, padding: '0 12px', borderRadius: 999, border: 0, background: '#fff', font: '800 13px var(--font-body)' }}>+10 min</button>
         </div>
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <span className="h" style={{ fontSize: 48, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
-              {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+              {formatClock(left)}
             </span>
-            <span style={{ fontSize: 15, color: 'var(--mint-ink)', fontWeight: 700 }}>{left === 0 ? "time's up" : paused ? 'paused' : 'left'}</span>
+            <span style={{ fontSize: 15, color: 'var(--mint-ink)', fontWeight: 700 }}>{left === 0 ? "time's up" : paused ? 'paused' : ''}</span>
           </div>
           <button aria-label={paused ? 'Resume timer' : 'Pause timer'} onClick={togglePause}
             style={{ width: 62, height: 62, borderRadius: '50%', border: 0, background: 'var(--ink)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -80,7 +89,7 @@ export function CleanSession() {
         </div>
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 800, color: 'var(--mint-ink)' }}>
-            <span>{s.doneTaskIds.length} of {allIds.length} tasks</span><span>{doneMin} of {total} min</span>
+            <span>{s.doneTaskIds.length} of {allIds.length} tasks</span>
           </div>
           <div style={{ height: 10, borderRadius: 5, background: '#fff', overflow: 'hidden' }}>
             <span style={{ display: 'block', height: '100%', width: `${Math.min(100, (doneMin / total) * 100)}%`, background: 'var(--clean-progress)', borderRadius: 5, transition: 'width .3s' }} />
@@ -118,7 +127,10 @@ export function CleanSession() {
                       onToggle={() => {
                         const next = d ? s.doneTaskIds.filter((x) => x !== id) : [...s.doneTaskIds, id];
                         if (p.taskIds.every((x) => next.includes(x))) setOpened((o) => { const c = { ...o }; delete c[p.roomId]; return c; });
-                        dispatch({ type: 'sessionToggle', taskId: id, completionId: newId('c') });
+                        // Unticking removes this session's check-off only, not other check-offs from today.
+                        const undoId = d ? data.completions.find((c) => c.taskId === id && c.sessionId === s.id)?.id : undefined;
+                        if (d && !undoId) return;
+                        dispatch({ type: 'sessionToggle', taskId: id, completionId: newId('c'), undoId });
                       }} />
                   );
                 })}
@@ -130,7 +142,11 @@ export function CleanSession() {
       </div>
 
       <div style={{ padding: '0 20px 24px' }}>
-        <button className="btn outline lg" style={{ minHeight: 54, fontSize: 15 }} onClick={() => { dispatch({ type: 'endSession' }); nav('/'); }}>Stop for now</button>
+        <button className="btn outline lg" style={{ minHeight: 54, fontSize: 15 }} onClick={() => {
+          // Show what got done; with nothing checked off there's nothing to celebrate, so just go home.
+          if (s.doneTaskIds.length > 0) nav('/clean/done', { state: { stopped: true } });
+          else { dispatch({ type: 'endSession' }); nav('/'); }
+        }}>Stop for now</button>
       </div>
     </div>
   );

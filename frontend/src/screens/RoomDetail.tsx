@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useData, useToggle } from '../store/store';
+import { useCheckOffs, useData } from '../store/store';
 import type { Task } from '../domain/types';
 import {
-  byDays, cleanStatus, completedToday, daysUntilDue, dueChip, formatMin, frequencyLabel, futureLabel, lastDoneShort, maintenanceBucket,
+  byDays, cleanStatus, completedToday, daysUntilDue, dueChip, formatMin, frequencyLabel, futureLabel, lastDoneShort,
   maintenanceDueCount, maintenanceFor, oneTimeFor, oneTimeLabel, roomCleanScore, upkeepFor,
 } from '../domain/schedule';
 import { Avatar, Chip, type ChipTone, Decor, ProgressBar, RoomIcon, STATUS, Segmented } from '../ui/components';
@@ -18,7 +18,8 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function RoomDetail() {
   const { roomId } = useParams();
   const data = useData();
-  const toggle = useToggle();
+  const checks = useCheckOffs();
+  const toggle = checks.toggle;
   const nav = useNavigate();
   // The open tab lives in the URL (?tab=todos), so coming back from a task keeps you on it.
   const [params, setParams] = useSearchParams();
@@ -33,14 +34,15 @@ export function RoomDetail() {
   const floor = data.floors.find((f) => f.id === room.floorId);
   const upkeep = upkeepFor(room.id, data.tasks).sort((a, b) => byDays(daysUntilDue(a, data.completions), daysUntilDue(b, data.completions)));
   const maint = maintenanceFor(room.id, data.tasks).sort((a, b) => byDays(daysUntilDue(a, data.completions), daysUntilDue(b, data.completions)));
-  const todos = oneTimeFor(room.id, data.tasks, data.completions);
+  const todos = oneTimeFor(room.id, data.tasks, data.completions, checks.isChecked);
   const score = roomCleanScore(room.id, data);
   const status = cleanStatus(score);
   const dueCount = upkeep.filter((t) => !completedToday(t.id, data.completions) && daysUntilDue(t, data.completions) <= 0).length;
   const maintDue = maintenanceDueCount(room.id, data);
-  const done = (id: string) => !!completedToday(id, data.completions);
+  // Checked only while you're on this screen; come back and it can be checked off again.
+  const done = checks.isChecked;
   const member = (id: string | null) => (id ? data.members.find((m) => m.id === id) : null);
-  /** " · last Mon" (skipped when it was done today; the chip already says so). */
+  /** " · last Mon" (skipped while it's checked here; the chip already says so). */
   const lastDone = (id: string) => {
     if (done(id)) return '';
     const v = lastDoneShort(id, data.completions);
@@ -56,6 +58,14 @@ export function RoomDetail() {
   const dueChip_ = (t: Task, tone: ChipTone, label: string) => (
     <Chip tone={tone} onClick={() => setSheet({ task: t, log: true })} label={`${label}. Mark ${t.name} done on a day you pick`}>{label}</Chip>
   );
+  /**
+   * The chip beside a task that isn't checked on this screen: green if it was done today,
+   * red if it's due today, grey otherwise. Tap it to mark it done on a day you pick.
+   */
+  const sideChip = (t: Task, dueToday: boolean, label: string) => {
+    if (completedToday(t.id, data.completions)) return dueChip_(t, 'done', 'Done today');
+    return dueChip_(t, dueToday ? 'care' : 'later', dueToday ? 'Due today' : label);
+  };
   const addTo = (type: string) => `/tasks/new?room=${room.id}&type=${type}`;
 
   return (
@@ -112,7 +122,7 @@ export function RoomDetail() {
             return (
               <TaskRow key={t.id} name={t.name} meta={`${t.estimateMin} min · ${frequencyLabel(t.frequency)}${lastDone(t.id)}`} done={d}
                 onToggle={() => toggle(t.id)} editTo={`/tasks/${t.id}`} pad="3px 4px 3px 4px"
-                aside={d ? doneChip(t, chip.label) : dueChip_(t, chip.tone, chip.label)} />
+                aside={d ? doneChip(t, 'Done today') : sideChip(t, chip.tone === 'due', chip.label)} />
             );
           })}
           <Link to={addTo('upkeep')} className="add-link"><Icon d={ICON.plus} />Add upkeep task</Link>
@@ -123,12 +133,12 @@ export function RoomDetail() {
         <div className="card" style={{ display: 'flex', flexDirection: 'column', padding: '4px 0' }}>
           {maint.map((t) => {
             const d = done(t.id);
-            const now = maintenanceBucket(t, data.completions) === 'now';
+            const days = daysUntilDue(t, data.completions);
             return (
               <TaskRow key={t.id} name={t.name} meta={`${formatMin(t.estimateMin)}${lastDone(t.id)}`} done={d}
                 onToggle={() => toggle(t.id)} editTo={`/tasks/${t.id}`}
                 trailing={t.ownerId ? <Avatar member={member(t.ownerId)} /> : undefined}
-                aside={d ? doneChip(t, 'Done today') : dueChip_(t, now ? 'ready' : 'later', now ? 'Ready' : capitalize(futureLabel(t, data.completions).replace('about ', '')))} />
+                aside={d ? doneChip(t, 'Done today') : sideChip(t, days <= 0, capitalize(futureLabel(t, data.completions).replace('about ', '')))} />
             );
           })}
           <Link to={addTo('maintenance')} className="add-link" style={{ color: 'var(--lilac-ink)' }}><Icon d={ICON.plus} />Add maintenance</Link>
@@ -144,7 +154,7 @@ export function RoomDetail() {
               <TaskRow key={t.id} name={t.name} meta={formatMin(t.estimateMin)} done={d}
                 onToggle={() => toggle(t.id)} editTo={`/tasks/${t.id}`}
                 trailing={t.ownerId ? <Avatar member={member(t.ownerId)} /> : undefined}
-                aside={d ? doneChip(t, 'Done today') : t.when.kind !== 'none' ? dueChip_(t, 'due', label) : undefined} />
+                aside={d ? doneChip(t, 'Done today') : t.when.kind !== 'none' ? sideChip(t, label === 'Today', label) : undefined} />
             );
           })}
           <Link to={addTo('oneTime')} className="add-link" style={{ color: 'var(--butter-ink)' }}><Icon d={ICON.plus} />Add a to-do</Link>
@@ -154,7 +164,8 @@ export function RoomDetail() {
       {sheet && (() => {
         const close = () => setSheet(null);
         if (sheet.log) return <DoneDateSheet taskId={sheet.task.id} taskName={sheet.task.name} onClose={close} />;
-        const c = completedToday(sheet.task.id, data.completions);
+        const id = checks.completionId(sheet.task.id);
+        const c = id ? data.completions.find((x) => x.id === id) : undefined;
         return c ? <DoneDateSheet completion={c} taskName={sheet.task.name} onClose={close} /> : null;
       })()}
     </div>

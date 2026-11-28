@@ -268,19 +268,27 @@ def task(request, pk):
 @api_view(['POST'])
 def toggle_task(request, pk):
     """
-    Check a task off for today, or undo today's check.
-    Body: {memberId?, dayStart (ISO, the device's local midnight), completionId?, sessionId?}
+    Check a task off, or undo a check.
+    Body: {memberId?, dayStart (ISO, the device's local midnight), completionId?, sessionId?, add?, undoId?}
+    - undoId: remove that one check-off (a task can be checked off several times a day).
+    - add: always add a new check-off.
+    - neither (older clients): undo today's check if there is one, otherwise add one.
     """
     me = _member(request)
     try:
         t = Task.objects.get(pk=pk, household=me.household)
     except Task.DoesNotExist:
         raise NotFound()
-    day_start = parse_datetime(request.data.get('dayStart') or '') or timezone.now() - timedelta(hours=24)
-    done = t.completions.filter(completed_at__gte=day_start).order_by('-completed_at').first()
-    if done:
-        done.delete()
-        return Response({'done': False, 'removedId': done.id})
+    undo_id = request.data.get('undoId')
+    if undo_id:
+        removed = t.completions.filter(pk=str(undo_id)).delete()[0]
+        return Response({'done': False, 'removedId': str(undo_id) if removed else None})
+    if not request.data.get('add'):
+        day_start = parse_datetime(request.data.get('dayStart') or '') or timezone.now() - timedelta(hours=24)
+        done = t.completions.filter(completed_at__gte=day_start).order_by('-completed_at').first()
+        if done:
+            done.delete()
+            return Response({'done': False, 'removedId': done.id})
 
     member = me
     if request.data.get('memberId'):

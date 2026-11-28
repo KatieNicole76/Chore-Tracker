@@ -1,28 +1,15 @@
 /**
- * Room icons come from the SVG files in `src/rooms/`. To add one, drop an SVG
- * into that folder: its file name (without .svg) becomes the icon key, and it
- * shows up in the New room picker automatically.
- *
- * Icons from different sources have different line weights and padding, so
- * each one is evened out in the browser when the app loads:
- *   1. colors become `currentColor` (so icons follow the ink color),
- *   2. the average line thickness is measured on a small canvas,
- *   3. outlined parts get a thicker/thinner stroke and filled parts get an
- *      outline stroke, so every icon lands near TARGET_WEIGHT,
- *   4. the viewBox is cropped to the drawing so all icons look the same size.
+ * src/rooms/
  */
 import { useSyncExternalStore } from 'react';
 
 const RAW = import.meta.glob('../rooms/*.svg', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
 
-/** Line thickness as a share of the icon's drawn size (the app's UI icons are about this weight). */
 const TARGET_WEIGHT = 0.08;
-/** Empty space kept around the drawing, as a share of the icon box. */
 const PADDING = 0.06;
 
 export interface RoomIconFile { key: string; label: string }
 
-/** Nicer names for tooltips and screen readers. Unlisted files use their file name. */
 const LABELS: Record<string, string> = {
   bathtub: 'Bathroom (tub)', bed: 'Bedroom', couch: 'Living room', desk: 'Office', door: 'Entryway', dumbell: 'Gym',
   garage: 'Garage', kids: "Kids' room", laundry: 'Laundry', oven: 'Kitchen', plant: 'Outside', toilet: 'Bathroom',
@@ -36,14 +23,12 @@ export const ROOM_ICON_FILES: RoomIconFile[] = [...SOURCES.keys()]
   .map((key) => ({ key, label: LABELS[key] ?? prettify(key) }))
   .sort((a, b) => a.label.localeCompare(b.label));
 
-/** Keys and emoji used by earlier versions, mapped to the current files. */
 const ALIASES: Record<string, string> = {
   bath: 'bathtub', sofa: 'couch', washer: 'laundry', pot: 'oven', star: 'kids', blocks: 'kids',
   car: 'garage', yard: 'plant', dumbbell: 'dumbell', '🚪': 'door', stairs: 'door', dining: 'oven',
 };
 const FALLBACK = SOURCES.has('door') ? 'door' : ROOM_ICON_FILES[0]?.key;
 
-/** The icon file key to draw for a room's `icon` value. */
 export function resolveRoomIcon(icon: string): string {
   const key = ALIASES[icon] ?? icon;
   return SOURCES.has(key) ? key : FALLBACK;

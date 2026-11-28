@@ -1,12 +1,11 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../store/store';
-import { formatMin, isRealCompletion, isoDate, startOfDay } from '../domain/schedule';
+import { formatMin, isRealCompletion, isoDate, startOfDay, startOfMonth } from '../domain/schedule';
 import type { Completion } from '../domain/types';
 import { Avatar, Decor, RoomIcon } from '../ui/components';
 import { ICON, Icon } from '../ui/icons';
 import { NotFound } from '../ui/NotFound';
 
-const DAYS = 7;
 const TYPE_LABEL = { upkeep: 'Upkeep', maintenance: 'Maintenance', oneTime: 'To-do' } as const;
 
 function dayHeading(day: Date, today: Date): string {
@@ -16,7 +15,7 @@ function dayHeading(day: Date, today: Date): string {
   return day.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 }
 
-/** What one person has checked off over the past week, newest first, grouped by day. */
+/** What one person has checked off so far this month, newest first, grouped by day. */
 export function MemberHistory() {
   const { memberId } = useParams();
   const { data } = useStore();
@@ -25,7 +24,7 @@ export function MemberHistory() {
   if (!member) return <NotFound what="Person" backTo="/family" backLabel="Back to family" />;
 
   const today = new Date();
-  const since = startOfDay(today).getTime() - (DAYS - 1) * 864e5;
+  const since = startOfMonth(today).getTime();
   const done = data.completions
     .filter((c) => c.memberId === member.id && isRealCompletion(c) && new Date(c.completedAt).getTime() >= since)
     .sort((a, b) => (a.completedAt < b.completedAt ? 1 : -1));
@@ -51,13 +50,13 @@ export function MemberHistory() {
         <Avatar member={member} size={64} />
         <div style={{ minWidth: 0 }}>
           <h1 className="title" style={{ lineHeight: 1.05 }}>{member.name}{isMe && <span className="meta" style={{ fontSize: 15 }}> (you)</span>}</h1>
-          <div className="sub">Past week · {done.length} {done.length === 1 ? 'task' : 'tasks'} · {formatMin(minutes)}</div>
+          <div className="sub">This month · {done.length} {done.length === 1 ? 'task' : 'tasks'} · {formatMin(minutes)}</div>
         </div>
       </header>
 
       {done.length === 0 && (
         <div className="card" style={{ padding: '22px 18px', textAlign: 'center' }}>
-          <div className="h" style={{ fontSize: 17 }}>Nothing checked off yet this week</div>
+          <div className="h" style={{ fontSize: 17 }}>Nothing checked off yet this month</div>
           <div className="meta" style={{ marginTop: 4 }}>Chores {isMe ? 'you tick' : `${member.name} ticks`} off will show up here.</div>
         </div>
       )}

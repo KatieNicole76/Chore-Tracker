@@ -4,6 +4,7 @@ import type { Member, Room } from '../domain/types';
 import type { CleanStatus } from '../domain/schedule';
 import { ICON, Icon, MEMBER_COLORS, ROOM_TINTS, RoomsGridIcon } from './icons';
 import { useRoomIcon } from './roomIcons';
+import houseSvg from '../assets/house.svg';
 
 /* ---------- Logo & illustrations ---------- */
 
@@ -21,35 +22,34 @@ export function LogoMark({ size = 42 }: { size?: number }) {
   );
 }
 
+/** A four-point sparkle centered on (x, y). */
+const sparkle = (x: number, y: number, r: number) => {
+  const k = r * 0.3;
+  return `M${x} ${y - r}L${x + k} ${y - k}L${x + r} ${y}L${x + k} ${y + k}L${x} ${y + r}L${x - k} ${y + k}L${x - r} ${y}L${x - k} ${y - k}z`;
+};
+
+/**
+ * The house picture. Edit src/assets/house.svg to change it.
+ * `happy` (the success screen) adds sparkles around it, drawn on the same 124 × 104 grid as the SVG.
+ */
 export function HouseIllustration({ width = 124, height = 104, happy = false }: { width?: number; height?: number; happy?: boolean }) {
-  const dy = happy ? 4 : 0;
   return (
-    <svg width={width} height={height} viewBox={`0 0 124 ${104 + dy}`} role="img" aria-label="Illustration of a little house">
-      {happy && <>
-        <path d="M18 22l1.6 3.8 3.8 1.6-3.8 1.6L18 32.8l-1.6-3.8-3.8-1.6 3.8-1.6z" fill="#fff" />
-        <path d="M108 40l1.2 2.8 2.8 1.2-2.8 1.2-1.2 2.8-1.2-2.8-2.8-1.2 2.8-1.2z" fill="#fff" />
-      </>}
-      <circle cx={happy ? 102 : 104} cy={happy ? 14 : 18} r={happy ? 10 : 12} fill="#FDF0C2" />
-      <ellipse cx="62" cy={98 + dy} rx={happy ? 56 : 58} ry="6" fill={happy ? '#A8DCC4' : '#BFE6D3'} />
-      <g transform={`translate(0 ${dy})`}>
-        <rect x="84" y="22" width="11" height="20" rx="2" fill="#F4A9A0" />
-        <rect x="22" y="50" width="80" height="48" rx="6" fill="#fff" />
-        <path d="M12 56 62 16l50 40" fill="#F9CDB8" />
-        <path d="M12 56 62 16l50 40" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M62 46c-3.6-2.3-5.8-4.3-5.8-6.6a2.9 2.9 0 0 1 5.8-.8 2.9 2.9 0 0 1 5.8.8c0 2.3-2.2 4.3-5.8 6.6z" fill="#F08F84" />
-        {/* Door: rounded top, flat bottom sitting flush with the bottom of the house */}
-        <path d="M53 98V77a9 9 0 0 1 18 0v21z" fill="#B9A8E8" />
-        <rect x="31" y="62" width="15" height="14" rx="4" fill="#BFDDF5" />
-        <rect x="78" y="62" width="15" height="14" rx="4" fill="#BFDDF5" />
-        {happy && <path d="M34 88q4 3 8 0M82 88q4 3 8 0" fill="none" stroke="#F2A097" strokeWidth="2" strokeLinecap="round" />}
-      </g>
-    </svg>
+    <span style={{ position: 'relative', display: 'block', width, height }}>
+      <img src={houseSvg} width={width} height={height} alt="Illustration of a little house" style={{ display: 'block' }} />
+      {happy && (
+        <svg viewBox="0 0 124 104" width={width} height={height} aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'visible' }}>
+          <path d={sparkle(16, 26, 6)} fill="#fff" />
+          <path d={sparkle(34, 10, 3.5)} fill="#fff" />
+          <path d={sparkle(118, 42, 4)} fill="#fff" />
+        </svg>
+      )}
+    </span>
   );
 }
 
 export function Crown() {
   return (
-    <svg width="30" height="22" viewBox="0 0 30 22" role="img" aria-label="Crown: most time cleaning this week"
+    <svg width="30" height="22" viewBox="0 0 30 22" role="img" aria-label="Crown: most time cleaning this month"
       style={{ position: 'absolute', top: -10, left: 1, transform: 'rotate(-12deg)' }}>
       <path d="M3 18 1.5 6l7 5L15 2l6.5 9 7-5L27 18z" fill="#F7D46A" stroke="#C9971F" strokeWidth="1.5" strokeLinejoin="round" />
       <circle cx="1.5" cy="6" r="1.8" fill="#F08F84" /><circle cx="15" cy="2" r="1.8" fill="#B9A8E8" />

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="124" height="104" viewBox="0 0 124 104">
+  <!-- Sun -->
+  <circle cx="104" cy="18" r="12" fill="#FDF0C2" />
+  <!-- Ground -->
+  <ellipse cx="62" cy="98" rx="58" ry="6" fill="#BFE6D3" />
+  <!-- Chimney -->
+  <rect x="84" y="22" width="11" height="20" rx="2" fill="#F4A9A0" />
+  <!-- Walls -->
+  <rect x="22" y="50" width="80" height="48" rx="6" fill="#fff" />
+  <!-- Roof -->
+  <path d="M12 56 62 16l50 40" fill="#F9CDB8" />
+  <path d="M12 56 62 16l50 40" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Heart -->
+  <path d="M62 46c-3.6-2.3-5.8-4.3-5.8-6.6a2.9 2.9 0 0 1 5.8-.8 2.9 2.9 0 0 1 5.8.8c0 2.3-2.2 4.3-5.8 6.6z" fill="#F08F84" />
+  <!-- Door -->
+  <path d="M53 98V77a9 9 0 0 1 18 0v21z" fill="#B9A8E8" />
+  <!-- Doorknob (a darker shade of the door's purple) -->
+  <circle cx="66.5" cy="86" r="1.6" fill="#7A64BF" />
+  <!-- Windows -->
+  <rect x="31" y="62" width="15" height="14" rx="4" fill="#BFDDF5" />
+  <rect x="78" y="62" width="15" height="14" rx="4" fill="#BFDDF5" />
+  <!-- Bush (in front of the bottom left corner of the house) -->
+  <circle cx="17" cy="94" r="5" fill="#8FD3B2" />
+  <circle cx="24" cy="92" r="6" fill="#8FD3B2" />
+  <circle cx="30.5" cy="95" r="4" fill="#8FD3B2" />
+  <!-- Tree (in front of the right side of the house) -->
+  <rect x="105" y="80" width="5" height="18" rx="2" fill="#C9A27E" />
+  <circle cx="107.5" cy="72" r="12" fill="#8FD3B2" />
+</svg>

@@ -48,6 +48,18 @@ class ApiTests(APITestCase):
         self.assertFalse(res.json()['done'])
         self.assertFalse(Completion.objects.filter(pk='c_test').exists())
 
+    def test_toggle_add_allows_repeat_check_offs_and_undo_removes_one(self):
+        self.auth(self.register(sample=True))
+        task = Task.objects.filter(type='upkeep').first()
+        Completion.objects.filter(task=task).delete()
+        url = f'/api/tasks/{task.id}/toggle/'
+        self.assertTrue(self.client.post(url, {'add': True, 'completionId': 'c_one'}, format='json').json()['done'])
+        self.assertTrue(self.client.post(url, {'add': True, 'completionId': 'c_two'}, format='json').json()['done'])
+        self.assertEqual(Completion.objects.filter(task=task).count(), 2)
+        res = self.client.post(url, {'undoId': 'c_one'}, format='json').json()
+        self.assertFalse(res['done'])
+        self.assertEqual(list(Completion.objects.filter(task=task).values_list('id', flat=True)), ['c_two'])
+
     def test_task_upsert_and_upkeep_never_assigned(self):
         self.auth(self.register(sample=True))
         snap = self.client.get('/api/household/').json()

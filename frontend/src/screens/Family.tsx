@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { newId, useStore } from '../store/store';
 import type { MemberColor } from '../domain/types';
-import { formatMin, formatMinShort, isRealCompletion, startOfWeek } from '../domain/schedule';
+import { formatMin, formatMinShort, isRealCompletion, startOfMonth } from '../domain/schedule';
 import { Link } from 'react-router-dom';
 import { Avatar, Crown, Decor, ProgressBar } from '../ui/components';
 import { ICON, Icon, MEMBER_COLORS } from '../ui/icons';
@@ -28,13 +28,13 @@ export function Family() {
     setKidName('');
     setPanel(null);
   };
-  const weekStart = startOfWeek(new Date()).getTime();
+  const monthStart = startOfMonth(new Date()).getTime();
   // Only real check-offs count (not the starting "last done" dates from a sample home or import).
-  const week = data.completions.filter((c) => isRealCompletion(c) && new Date(c.completedAt).getTime() >= weekStart);
+  const month = data.completions.filter((c) => isRealCompletion(c) && new Date(c.completedAt).getTime() >= monthStart);
   const typeOf = (taskId: string) => data.tasks.find((t) => t.id === taskId)?.type;
 
   const totals = data.members.map((m) => {
-    const mine = week.filter((c) => c.memberId === m.id);
+    const mine = month.filter((c) => c.memberId === m.id);
     return {
       member: m,
       minutes: mine.reduce((n, c) => n + c.minutes, 0),
@@ -91,7 +91,7 @@ export function Family() {
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h2 className="section-title">This week's totals</h2>
+          <h2 className="section-title">This month's totals</h2>
           <span style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 700 }}>{formatMin(all)} done</span>
         </div>
         <div className="card" style={{ overflow: 'hidden' }}>
@@ -101,7 +101,7 @@ export function Family() {
             const role = tag(t.member.role, t.member.age);
             return (
               <Link key={t.member.id} to={`/family/${t.member.id}`}
-                aria-label={`${t.member.name}${isMe ? ' (you)' : ''}: ${t.tasks} tasks, ${formatMin(t.minutes)} this week. See what they've done.`}
+                aria-label={`${t.member.name}${isMe ? ' (you)' : ''}: ${t.tasks} tasks, ${formatMin(t.minutes)} this month. See what they've done.`}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 10px 12px 14px', borderBottom: i < totals.length - 1 ? '1.5px solid var(--divider)' : 0, background: isTop ? '#FFFBEC' : 'transparent' }}>
                 <span style={{ position: 'relative', flex: 'none', paddingTop: isTop ? 6 : 0 }}>
                   {isTop && <Crown />}
@@ -124,7 +124,6 @@ export function Family() {
             );
           })}
         </div>
-        <p className="meta" style={{ margin: '4px 4px 0' }}>Tap a person to see what they've done this past week.</p>
       </section>
 
     </div>

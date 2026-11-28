@@ -66,6 +66,12 @@ export function startOfWeek(d: Date): Date {
   return x;
 }
 
+export function startOfMonth(d: Date): Date {
+  const x = startOfDay(d);
+  x.setDate(1);
+  return x;
+}
+
 export function isoDate(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -111,7 +117,6 @@ export function daysUntilDue(task: UpkeepTask | MaintenanceTask, completions: Co
 
 /** Friendly chip text. Never says late or overdue. */
 export function dueChip(task: UpkeepTask, completions: Completion[], now = new Date()): { label: string; tone: 'due' | 'later' | 'done' } {
-  if (completedToday(task.id, completions, now)) return { label: 'Done today', tone: 'done' };
   if (isAsNeeded(task)) return { label: 'As needed', tone: 'later' };
   const d = daysUntilDue(task, completions, now);
   if (d <= 0) return { label: 'Due today', tone: 'due' };
@@ -137,10 +142,11 @@ export function maintenanceFor(roomId: ID | null, tasks: Task[]): MaintenanceTas
     t.type === 'maintenance' && !t.archived && (roomId === null || t.roomId === roomId));
 }
 
-export function oneTimeFor(roomId: ID | null, tasks: Task[], completions: Completion[]): OneTimeTask[] {
+/** To-dos not done yet. `keep` holds on to ones just checked off on the current screen. */
+export function oneTimeFor(roomId: ID | null, tasks: Task[], completions: Completion[], keep?: (id: ID) => boolean): OneTimeTask[] {
   return tasks.filter((t): t is OneTimeTask =>
     t.type === 'oneTime' && !t.archived && (roomId === null || t.roomId === roomId)
-    && (!lastCompletion(t.id, completions) || !!completedToday(t.id, completions)));
+    && (!lastCompletion(t.id, completions) || !!keep?.(t.id)));
 }
 
 /** Clean score for a room (0..100). Only upkeep counts. */
@@ -170,9 +176,9 @@ export function homeCleanScore(data: Pick<AppData, 'tasks' | 'completions' | 'ro
   return Math.round(rooms.reduce((n, r) => n + roomCleanScore(r.id, data, now), 0) / rooms.length);
 }
 
-/** Maintenance is "Now" when due within a week; otherwise "Future". */
+/** Maintenance is "Now" when due within a week (and not already done today); otherwise "Future". */
 export function maintenanceBucket(task: MaintenanceTask, completions: Completion[], now = new Date()): 'now' | 'future' {
-  if (completedToday(task.id, completions, now)) return 'now';
+  if (completedToday(task.id, completions, now)) return 'future';
   return daysUntilDue(task, completions, now) <= 7 ? 'now' : 'future';
 }
 

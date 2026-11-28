@@ -2,15 +2,8 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode,
 } from 'react';
 import type { AppData, CleaningSession, Completion, Floor, ID, Member, Room, Task } from '../domain/types';
-import { completedToday, homeCleanScore, startOfDay } from '../domain/schedule';
+import { homeCleanScore, startOfDay } from '../domain/schedule';
 import { AuthError, apiJson, keepStorage, publicPost, send, setLoggedOutHandler, tokens } from '../api';
-
-/**
- * The household lives on the Django API. Changes apply locally right away
- * (optimistic) and are then sent to the server; if a request fails we reload
- * the household from the server. Which family member is checking things off
- * and any in-progress cleaning session stay on this device.
- */
 
 const SESSION_KEY = 'our-home:session';
 
@@ -20,7 +13,8 @@ export const newId = (prefix: string) =>
 
 type Action =
   | { type: 'load'; snapshot: Snapshot }
-  | { type: 'toggleTask'; taskId: ID; completionId: ID }
+  | { type: 'checkTask'; taskId: ID; completionId: ID }
+  | { type: 'uncheckTask'; taskId: ID; completionId: ID }
   | { type: 'saveTask'; task: Task }
   | { type: 'deleteTask'; taskId: ID }
   | { type: 'saveRoom'; room: Room }
@@ -31,7 +25,7 @@ type Action =
   | { type: 'updateMember'; memberId: ID; patch: Partial<Pick<Member, 'name' | 'color' | 'photo'>> }
   | { type: 'renameHousehold'; name: string }
   | { type: 'startSession'; session: CleaningSession }
-  | { type: 'sessionToggle'; taskId: ID; completionId: ID }
+  | { type: 'sessionToggle'; taskId: ID; completionId: ID; undoId?: ID }
   | { type: 'sessionUpdate'; patch: Partial<CleaningSession> }
   | { type: 'endSession' };
 
@@ -58,9 +52,8 @@ function writeLocal(key: string, value: unknown) {
   } catch { /* ignore */ }
 }
 
-function toggleCompletion(state: AppData, taskId: ID, completionId: ID, sessionId?: ID): AppData {
-  const done = completedToday(taskId, state.completions);
-  if (done) return { ...state, completions: state.completions.filter((c) => c.id !== done.id) };
+/** A task can be checked off any number of times, so adding never replaces an earlier check-off. */
+function addCompletion(state: AppData, taskId: ID, completionId: ID, sessionId?: ID): AppData {
   const task = state.tasks.find((t) => t.id === taskId);
   if (!task) return state;
   return {
@@ -80,7 +73,8 @@ function reducer(state: AppData | null, a: Action): AppData | null {
   }
   if (!state) return state;
   switch (a.type) {
-    case 'toggleTask': return toggleCompletion(state, a.taskId, a.completionId);
+    case 'checkTask': return addCompletion(state, a.taskId, a.completionId);
+    case 'uncheckTask': return { ...state, completions: state.completions.filter((c) => c.id !== a.completionId) };
     case 'saveTask': {
       const exists = state.tasks.some((t) => t.id === a.task.id);
       return { ...state, tasks: exists ? state.tasks.map((t) => (t.id === a.task.id ? a.task : t)) : [...state.tasks, a.task] };
@@ -114,7 +108,9 @@ function reducer(state: AppData | null, a: Action): AppData | null {
       if (!state.session) return state;
       const s = state.session;
       const isDone = s.doneTaskIds.includes(a.taskId);
-      const next = toggleCompletion(state, a.taskId, a.completionId, s.id);
+      const next = a.undoId
+        ? { ...state, completions: state.completions.filter((c) => c.id !== a.undoId) }
+        : addCompletion(state, a.taskId, a.completionId, s.id);
       return { ...next, session: { ...s, doneTaskIds: isDone ? s.doneTaskIds.filter((x) => x !== a.taskId) : [...s.doneTaskIds, a.taskId] } };
     }
     case 'sessionUpdate': return state.session ? { ...state, session: { ...state.session, ...a.patch } } : state;
@@ -124,12 +120,14 @@ function reducer(state: AppData | null, a: Action): AppData | null {
 
 /** The API call for one action (run later, in order). Local-only actions return null. */
 function requestFor(a: Action, state: AppData): (() => Promise<unknown>) | null {
-  const toggle = (taskId: ID, completionId: ID, sessionId?: ID) => () => send('POST', `/api/tasks/${taskId}/toggle/`, {
-    memberId: state.currentMemberId, dayStart: startOfDay(new Date()).toISOString(), completionId, sessionId,
+  const check = (taskId: ID, completionId: ID, sessionId?: ID) => () => send('POST', `/api/tasks/${taskId}/toggle/`, {
+    memberId: state.currentMemberId, dayStart: startOfDay(new Date()).toISOString(), completionId, sessionId, add: true,
   });
+  const uncheck = (taskId: ID, completionId: ID) => () => send('POST', `/api/tasks/${taskId}/toggle/`, { undoId: completionId });
   switch (a.type) {
-    case 'toggleTask': return toggle(a.taskId, a.completionId);
-    case 'sessionToggle': return toggle(a.taskId, a.completionId, state.session?.id);
+    case 'checkTask': return check(a.taskId, a.completionId);
+    case 'uncheckTask': return uncheck(a.taskId, a.completionId);
+    case 'sessionToggle': return a.undoId ? uncheck(a.taskId, a.undoId) : check(a.taskId, a.completionId, state.session?.id);
     case 'saveTask': return () => send('PUT', `/api/tasks/${a.task.id}/`, a.task);
     case 'deleteTask': return () => send('DELETE', `/api/tasks/${a.taskId}/`);
     case 'saveRoom': return () => send('PUT', `/api/rooms/${a.room.id}/`, a.room);
@@ -265,7 +263,29 @@ export function useAuthStore() { return useCtx(); }
 
 export function useData() { return useStore().data; }
 
-export function useToggle() {
+/**
+ * Check-offs made on the current screen. A task shows as checked only while you stay on the screen where
+ * you ticked it (so you can untick a mistake). Come back later and it looks normal again, ready to be
+ * checked off another time.
+ */
+export function useCheckOffs() {
   const { dispatch } = useStore();
-  return useCallback((taskId: ID) => dispatch({ type: 'toggleTask', taskId, completionId: newId('c') }), [dispatch]);
+  const [checked, setChecked] = useState<Record<ID, ID>>({});
+  const toggle = useCallback((taskId: ID) => {
+    const prev = checked[taskId];
+    if (prev) {
+      dispatch({ type: 'uncheckTask', taskId, completionId: prev });
+      setChecked((c) => { const n = { ...c }; delete n[taskId]; return n; });
+    } else {
+      const completionId = newId('c');
+      dispatch({ type: 'checkTask', taskId, completionId });
+      setChecked((c) => ({ ...c, [taskId]: completionId }));
+    }
+  }, [checked, dispatch]);
+  return {
+    toggle,
+    isChecked: (taskId: ID) => taskId in checked,
+    /** The check-off made on this screen, if any. */
+    completionId: (taskId: ID): ID | undefined => checked[taskId],
+  };
 }

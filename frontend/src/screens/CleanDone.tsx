@@ -1,7 +1,7 @@
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/store';
 import { homeCleanScore } from '../domain/schedule';
-import { HouseIllustration } from '../ui/components';
+import { HouseIllustration, RoomIcon } from '../ui/components';
 import { sessionAreaLabel } from './CleanSession';
 
 const CONFETTI: [number, number, string, string, number][] = [
@@ -20,6 +20,7 @@ function pos(s: string) {
 export function CleanDone() {
   const { data, dispatch } = useStore();
   const nav = useNavigate();
+  const stopped = !!(useLocation().state as { stopped?: boolean } | null)?.stopped;
   const s = data.session;
   if (!s) return <Navigate to="/" replace />;
 
@@ -42,18 +43,42 @@ export function CleanDone() {
         <span key={i} aria-hidden="true" style={{ position: 'absolute', width: w, height: h, borderRadius: Math.min(w, h) / 2, background: c, transform: `rotate(${r}deg)`, ...pos(p) }} />
       ))}
 
-      <div style={{ position: 'relative', marginTop: 150 }}><HouseIllustration width={230} height={200} happy /></div>
+      <div style={{ position: 'relative', marginTop: stopped ? 70 : 150 }}>
+        <HouseIllustration width={stopped ? 170 : 230} height={stopped ? 148 : 200} happy />
+      </div>
 
       <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '0 28px', textAlign: 'center', marginTop: 12 }}>
-        <h1 className="h" style={{ fontSize: 40, lineHeight: 1.05 }}>Yay, all done!</h1>
-        <div style={{ fontSize: 16, color: 'var(--mint-ink)', fontWeight: 700 }}>{area} is sparkling clean.</div>
+        <h1 className="h" style={{ fontSize: 40, lineHeight: 1.05 }}>{stopped ? 'Nice work!' : 'Yay, all done!'}</h1>
+        <div style={{ fontSize: 16, color: 'var(--mint-ink)', fontWeight: 700 }}>
+          {stopped ? `You finished ${s.doneTaskIds.length} ${s.doneTaskIds.length === 1 ? 'task' : 'tasks'}.` : `${area} is sparkling clean.`}
+        </div>
       </div>
 
-      <div style={{ position: 'relative', display: 'flex', gap: 8, marginTop: 22 }}>
-        {stat(minutes, 'minutes')}
-        {stat(s.doneTaskIds.length, 'tasks')}
-        {stat(`+${gain}%`, 'cleaner')}
-      </div>
+      {stopped ? (
+        <div style={{ position: 'relative', alignSelf: 'stretch', margin: '20px 20px 0', background: '#fff', borderRadius: 22, padding: '6px 0' }}>
+          {s.doneTaskIds.map((id) => {
+            const t = data.tasks.find((x) => x.id === id);
+            const room = t && data.rooms.find((r) => r.id === t.roomId);
+            if (!t || !room) return null;
+            return (
+              <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px' }}>
+                <RoomIcon room={room} size={32} iconSize={17} radius={10} />
+                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+                  <span className="task-name">{t.name}</span>
+                  <span className="meta">{room.name}</span>
+                </span>
+                <span style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 700 }}>{t.estimateMin} min</span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div style={{ position: 'relative', display: 'flex', gap: 8, marginTop: 22 }}>
+          {stat(minutes, 'minutes')}
+          {stat(s.doneTaskIds.length, 'tasks')}
+          {stat(`+${gain}%`, 'cleaner')}
+        </div>
+      )}
 
       <div style={{ position: 'absolute', left: 20, right: 20, bottom: 28, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <button className="btn lg" onClick={() => finish('/')}>Back to home</button>

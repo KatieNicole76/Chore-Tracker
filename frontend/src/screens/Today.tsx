@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useData, useToggle } from '../store/store';
+import { useCheckOffs, useData } from '../store/store';
 import type { Task } from '../domain/types';
 import {
-  completedToday, daysUntilDue, formatMin, homeCleanScore, maintenanceBucket, maintenanceFor, oneTimeFor, oneTimeLabel, upkeepFor,
+  daysUntilDue, formatMin, homeCleanScore, maintenanceBucket, maintenanceFor, oneTimeFor, oneTimeLabel, upkeepFor,
 } from '../domain/schedule';
-import { Avatar, Decor, HouseIllustration, LogoMark, RoomIcon } from '../ui/components';
+import { Avatar, Decor, HouseIllustration, RoomIcon } from '../ui/components';
 import { ICON, Icon } from '../ui/icons';
 import { TaskRow } from '../ui/TaskRow';
 
@@ -15,7 +15,7 @@ const DEFAULT_OPEN: Record<Key, boolean> = { today: true, maint: false, todos: f
 
 export function Today() {
   const data = useData();
-  const toggle = useToggle();
+  const checks = useCheckOffs();
   // Which sections are open is remembered while you move around the app (and across reloads).
   const [open, setOpenState] = useState<Record<Key, boolean>>(() => {
     try {
@@ -30,29 +30,40 @@ export function Today() {
   };
   const me = data.members.find((m) => m.id === data.meId);
   const roomOf = (t: Task) => data.rooms.find((r) => r.id === t.roomId)!;
-  const isDone = (t: Task) => !!completedToday(t.id, data.completions);
 
   // Rows that were just checked: they play the celebration, then slide away.
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach((t) => clearTimeout(t)), []);
   const checkOff = (id: string) => {
-    toggle(id);
+    checks.toggle(id);
     setLeaving((s) => new Set(s).add(id));
     timers.current.push(window.setTimeout(() => {
       setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
     }, 1300));
   };
-  const visible = (t: Task) => !isDone(t) || leaving.has(t.id);
+  // A checked row stays just long enough to celebrate, then leaves; next time it can be checked off again.
+  const isDone = (t: Task) => leaving.has(t.id);
+  const visible = (t: Task) => !checks.isChecked(t.id) || leaving.has(t.id);
 
   const todayList = data.rooms.flatMap((r) => upkeepFor(r.id, data.tasks))
-    .filter((t) => isDone(t) || daysUntilDue(t, data.completions) <= 0);
-  const maint = maintenanceFor(null, data.tasks).filter((t) => maintenanceBucket(t, data.completions) === 'now');
-  const todos = oneTimeFor(null, data.tasks, data.completions)
+    .filter((t) => daysUntilDue(t, data.completions) <= 0);
+  const maint = maintenanceFor(null, data.tasks).filter((t) => leaving.has(t.id) || maintenanceBucket(t, data.completions) === 'now');
+  const todos = oneTimeFor(null, data.tasks, data.completions, (id) => leaving.has(id))
     .sort((a, b) => ['high', 'medium', 'low'].indexOf(a.priority) - ['high', 'medium', 'low'].indexOf(b.priority));
 
   const openToday = todayList.filter((t) => !isDone(t));
   const score = homeCleanScore(data);
+
+  // Today's list is shown by room: each room with something still due, in floor then room order.
+  const floorOrder = (floorId: string) => data.floors.find((f) => f.id === floorId)?.sortOrder ?? 0;
+  const todayRooms = [...data.rooms]
+    .sort((a, b) => floorOrder(a.floorId) - floorOrder(b.floorId) || a.sortOrder - b.sortOrder)
+    .map((room) => {
+      const due = openToday.filter((t) => t.roomId === room.id);
+      return { room, count: due.length, mins: due.reduce((n, t) => n + t.estimateMin, 0) };
+    })
+    .filter((r) => r.count > 0);
 
   const sections: { key: Key; title: string; icon: string; tint: string; ink: string; word: string; items: Task[]; more: string; moreLabel: string }[] = [
     { key: 'today', title: "Today's list", icon: ICON.sun, tint: 'var(--mint-tint)', ink: 'var(--mint-ink)', word: 'upkeep', items: todayList, more: '/rooms', moreLabel: 'See all rooms' },
@@ -64,18 +75,18 @@ export function Today() {
     <div className="screen">
       <Decor size={220} color="var(--blush-tint)" opacity={0.55} style={{ top: -110, right: -70 }} />
       <Decor size={140} color="var(--mint-tint)" opacity={0.7} style={{ top: 300, left: -80 }} />
+      <Decor size={180} color="var(--lilac-tint)" opacity={0.6} style={{ top: 560, right: -90 }} />
+      <Decor size={120} color="var(--butter-tint)" opacity={0.7} style={{ bottom: 260, left: -60 }} />
+      <Decor size={160} color="var(--sky-tint)" opacity={0.6} style={{ bottom: 40, right: -70 }} />
 
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <LogoMark />
           <span className="h" style={{ fontSize: 21 }}>{data.household.name}</span>
         </div>
         <Link to="/settings" aria-label="Settings"><Avatar member={me} size={44} /></Link>
       </header>
 
       <section style={{ position: 'relative', overflow: 'hidden', borderRadius: 28, background: 'var(--mint-tint)', padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <span aria-hidden="true" style={{ position: 'absolute', width: 10, height: 10, borderRadius: '50%', background: '#fff', top: 22, left: '52%' }} />
-        <span aria-hidden="true" style={{ position: 'absolute', width: 6, height: 6, borderRadius: '50%', background: '#fff', top: 48, left: '46%' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--mint-ink)' }}>Home is</span>
@@ -84,7 +95,7 @@ export function Today() {
               {openToday.length} tasks today · about {formatMin(openToday.reduce((n, t) => n + t.estimateMin, 0))}
             </span>
           </div>
-          <HouseIllustration />
+          <div style={{ marginRight: 8 }}><HouseIllustration width={136} height={114} /></div>
         </div>
         <Link to={data.session ? '/clean/session' : '/clean'} className="btn" style={{ minHeight: 50, fontSize: 16 }}>
           <Icon d={ICON.sparkle} />{data.session ? 'Back to cleaning' : 'Start cleaning'}
@@ -109,7 +120,29 @@ export function Today() {
               <span style={{ minWidth: 24, height: 24, padding: '0 7px', borderRadius: 999, fontSize: 12, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: sec.tint, color: sec.ink }}>{left.length}</span>
               <Icon d={ICON.down} size={20} className={'chev' + (isOpen ? ' up' : '')} style={{ color: 'var(--muted)' }} />
             </button>
-            {isOpen && (
+            {isOpen && sec.key === 'today' && (
+              <div style={{ display: 'flex', flexDirection: 'column', borderTop: '1.5px solid var(--divider)', padding: '4px 0' }}>
+                {todayRooms.map(({ room, count, mins }) => (
+                  <Link key={room.id} to={`/rooms/${room.id}`}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 56, padding: '4px 6px', color: 'inherit' }}>
+                    <RoomIcon room={room} />
+                    <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span className="task-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{room.name}</span>
+                      <span className="meta">{count} {count === 1 ? 'task' : 'tasks'} due · about {formatMin(mins)}</span>
+                    </span>
+                    <span style={{ minWidth: 24, height: 24, padding: '0 7px', borderRadius: 999, fontSize: 12, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: sec.tint, color: sec.ink }}>{count}</span>
+                    <Icon d={ICON.right} size={18} style={{ color: 'var(--muted)' }} />
+                  </Link>
+                ))}
+                {todayRooms.length === 0 && (
+                  <div className="meta" style={{ padding: '10px 12px' }}>All caught up for today. Nice work!</div>
+                )}
+                <Link to={sec.more} style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '0 10px', fontSize: 13, fontWeight: 800, color: sec.ink }}>
+                  {sec.moreLabel}<Icon d={ICON.right} size={16} />
+                </Link>
+              </div>
+            )}
+            {isOpen && sec.key !== 'today' && (
               <div style={{ display: 'flex', flexDirection: 'column', borderTop: '1.5px solid var(--divider)', padding: '4px 0' }}>
                 {sec.items.filter(visible).map((t) => {
                   const room = roomOf(t);

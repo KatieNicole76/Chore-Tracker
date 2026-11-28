@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useAuthStore } from '../store/store';
-import { Decor, HouseIllustration, LogoMark } from '../ui/components';
+import { Decor, HouseIllustration } from '../ui/components';
 
 type Mode = 'signIn' | 'create' | 'join';
 
@@ -41,16 +41,14 @@ export function SignIn() {
       <Decor size={160} color="var(--mint-tint)" opacity={0.7} style={{ top: 260, left: -90 }} />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <LogoMark />
         <span className="h" style={{ fontSize: 21 }}>Our Home</span>
       </div>
 
-      <section style={{ borderRadius: 28, background: 'var(--mint-tint)', padding: 18, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
-        <div>
+      <section style={{ borderRadius: 28, background: 'var(--mint-tint)', padding: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ flex: 1, textAlign: 'center' }}>
           <div className="display" style={{ fontSize: 30 }}>{mode === 'signIn' ? 'Welcome back' : mode === 'create' ? 'Set up your home' : 'Join your family'}</div>
-          <div style={{ fontSize: 14, color: '#3D4B45', marginTop: 6 }}>A shared, gentle chore list for the whole family.</div>
         </div>
-        <HouseIllustration width={100} height={84} />
+        <div style={{ marginRight: 12 }}><HouseIllustration width={136} height={114} /></div>
       </section>
 
       <div className="segs" role="tablist" aria-label="Sign in or sign up">
@@ -97,7 +95,7 @@ export function SignIn() {
           <div role="alert" className="note" style={{ background: 'var(--butter-tint)', color: 'var(--butter-ink)' }}>Can't reach the server right now. Try again in a moment.</div>
         )}
         <button className="btn lg" type="submit" disabled={busy} style={busy ? { opacity: 0.6 } : undefined}>
-          {busy ? 'One moment…' : mode === 'signIn' ? 'Sign in' : mode === 'create' ? 'Create our home' : 'Join home'}
+          {busy ? 'One moment…' : mode === 'signIn' ? 'Sign in' : mode === 'create' ? 'Create home' : 'Join home'}
         </button>
       </form>
     </div>
