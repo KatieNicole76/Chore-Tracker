@@ -8,18 +8,9 @@ import houseSvg from '../assets/house.svg';
 
 /* ---------- Logo & illustrations ---------- */
 
+/** The app icon: the same picture as the favicon (public/favicon.svg), so editing that file updates both. */
 export function LogoMark({ size = 42 }: { size?: number }) {
-  const inner = Math.round(size * 0.62);
-  return (
-    <span style={{ width: size, height: size, borderRadius: size / 3, background: 'var(--mint-tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-      <svg width={inner} height={inner} viewBox="0 0 24 24" aria-hidden="true">
-        {/* Whole house in pastel purple with a darker purple outline */}
-        <path d="M5.5 19.5V10.2L12 5l6.5 5.2v9.3z" fill="#DCD2F7" stroke="#4E3D8C" strokeWidth="2" strokeLinejoin="round" />
-        <path d="M3 11 12 4l9 7" fill="none" stroke="#4E3D8C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M12 17.4c-1.7-1.1-2.7-2-2.7-3.1a1.35 1.35 0 0 1 2.7-.4 1.35 1.35 0 0 1 2.7.4c0 1.1-1 2-2.7 3.1z" fill="#F08F84" />
-      </svg>
-    </span>
-  );
+  return <img src="/favicon.svg" width={size} height={size} alt="" style={{ display: 'block', flex: 'none' }} />;
 }
 
 /** A four-point sparkle centered on (x, y). */
